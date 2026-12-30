@@ -102,7 +102,7 @@ const HOUR = 3600 * 1000, DAY = 24 * HOUR;
 /* Short names; the IANA registry's mnemonics are too long for a box. */
 const ALGORITHMS: Record<number, string> = { 5: "RSA/SHA-1",
     7: "RSA/SHA-1", 8: "RSA/SHA-256", 10: "RSA/SHA-512", 13: "P-256",
-    14: "P-384", 15: "Ed25519", 16: "Ed448" };
+    14: "P-384", 15: "Ed25519", 16: "Ed448", 18: "ML-DSA-44" };
 
 export function zoneName(name: string): string {
 	return name === "." ? "the root zone" : name;
@@ -424,8 +424,14 @@ class RowMaker {
 			sub = "revoked";
 			look = "idle";
 		} else if (!signing) {
-			/* korimako checks no signatures below a missing DS. */
-			sub = this.z.state === "insecure" ?
+			/*
+			 * korimako checks no signatures below a missing DS, nor,
+			 * in audits before 31 December 2026, those of a zone it
+			 * could not judge.
+			 */
+			sub = this.z.state === "insecure" ||
+			    (this.z.state === "indeterminate" &&
+			    this.z.sigs.length === 0) ?
 			    "published, not checked" : column === 1 && !u.named ?
 			    "published, no DS" : "published, not signing";
 			look = "idle";
