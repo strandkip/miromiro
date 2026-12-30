@@ -99,11 +99,25 @@ export interface Finding {
 	message: string;
 }
 
+/*
+ * What IANA's registry said of an algorithm or a digest type on the day;
+ * null for what it did not say.
+ */
+export interface Entry {
+	name: string | null;
+	/* For an algorithm, signing; for a digest type, delegation. */
+	use: string | null;
+	validation: string | null;
+}
+
 export interface Audit {
 	name: string;
 	type: string;
 	time: number;		/* when it began, as Sig's times */
 	anchors: number[];	/* the root zone's trust anchors, by key tag */
+	/* Empty in audits before 31 December 2026, which do not have them. */
+	algorithms: Map<number, Entry>;
+	digests: Map<number, Entry>;
 	state: State;
 	findings: Finding[];
 	proofs: Proof[];
@@ -196,10 +210,24 @@ function readZone(o: Obj): Zone {
 	};
 }
 
+function entries(o: Obj, k: string, use: string): Map<number, Entry> {
+	const out = new Map<number, Entry>();
+	for (const [n, x] of Object.entries(obj(o[k] ?? {}, k))) {
+		if (!/^(0|[1-9]\d{0,2})$/.test(n) || Number(n) > 255)
+			throw new AuditError(`${k} has an entry that is no number`);
+		const e = obj(x, `an entry of ${k}`);
+		const say = (f: string) => e[f] === null ? null : str(e, f);
+		out.set(Number(n), { name: say("name"), use: say(use),
+		    validation: say("validation") });
+	}
+	return out;
+}
+
 export function readAudit(json: unknown): Audit {
 	const o = obj(json, "the audit");
 	const query = obj(o.query, "query");
-	const anchors = obj(o.policy, "policy").trust_anchors;
+	const policy = obj(o.policy, "policy");
+	const anchors = policy.trust_anchors;
 	if (!Array.isArray(anchors) || !anchors.every((x) =>
 	    Number.isInteger(x)))
 		throw new AuditError("trust_anchors is not a list of key tags");
@@ -227,6 +255,8 @@ export function readAudit(json: unknown): Audit {
 		type: str(query, "type"),
 		time: time(obj(o.vantage, "vantage"), "started"),
 		anchors,
+		algorithms: entries(policy, "algorithms", "signing"),
+		digests: entries(policy, "digests", "delegation"),
 		state: state(obj(o.summary, "summary"), "validation"),
 		findings: list(o, "findings").map((f) => ({ code: str(f, "code"),
 		    severity: str(f, "severity"), zone: str(f, "zone"),

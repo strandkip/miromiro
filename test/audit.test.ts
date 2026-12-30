@@ -42,6 +42,15 @@ test("an audit is read", () => {
 	assert.ok(a.queries.length > 0);
 });
 
+test("what the registry said is read, if it is there", () => {
+	const a = readAudit(raw("postquantum"));
+	assert.deepEqual(a.algorithms.get(18), { name: "MLDSA44", use: "MAY",
+	    validation: "MAY" });
+	assert.deepEqual(a.digests.get(2), { name: "SHA-256",
+	    use: "RECOMMENDED", validation: "RECOMMENDED" });
+	assert.equal(readAudit(raw("secure")).algorithms.size, 0);
+});
+
 test("a proof is read, with whether it holds and by opt-out", () => {
 	const nods = (name: string) => readAudit(raw(name)).proofs
 	    .filter((p) => p.claim === "nods").map((p) =>
@@ -102,6 +111,35 @@ const bad: [string, (a: Raw) => unknown][] = [
 	}],
 	["trust anchors that are not tags", (a) => {
 		a.policy.trust_anchors = ["38696"];
+		return a;
+	}],
+	["a list of algorithms", (a) => {
+		a.policy.algorithms = [{}, "x"];
+		return a;
+	}],
+	["an algorithm that is no number", (a) => {
+		a.policy.algorithms = { RSA: { name: "x", signing: null,
+		    validation: null } };
+		return a;
+	}],
+	["an algorithm given twice, in two spellings", (a) => {
+		const e = { name: "x", signing: null, validation: null };
+		a.policy.algorithms = { "8": e, "008": e };
+		return a;
+	}],
+	["an algorithm past 255", (a) => {
+		a.policy.algorithms = { "256": { name: "x", signing: null,
+		    validation: null } };
+		return a;
+	}],
+	["a digest type with a name that is not a string", (a) => {
+		a.policy.digests = { "2": { name: 2, delegation: null,
+		    validation: null } };
+		return a;
+	}],
+	["a digest type without its level", (a) => {
+		a.policy.digests = { "2": { name: "SHA-256",
+		    validation: null } };
 		return a;
 	}],
 	["an answer that is not records", (a) => {

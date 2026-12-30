@@ -247,6 +247,10 @@ test("a zone that korimako could not judge is not blamed", () => {
 	const c = drawn(a);
 	assert.equal(c.look, "idle");
 	assert.match(c.title, /could not be checked$/);
+	assert.equal(c.detail, `${z.zone} is signed with ECDSAP256SHA256, which ` +
+	    `this site cannot check, so it can say neither that the chain ` +
+	    `holds nor that it is broken. Resolvers that cannot check it either ` +
+	    `accept the answer as if it were unsigned.`);
 	const key = (x: Chain) => lastRow(x).boxes.find((b) => b.wide);
 	assert.equal(key(c)?.sub, "signature not checked");
 	assert.ok(!lastRow(c).links.some((l) => l.look === "fault"));
@@ -256,11 +260,122 @@ test("a zone that korimako could not judge is not blamed", () => {
 	assert.deepEqual(old.map((b) => b.sub), ["published, not checked"]);
 });
 
-test("ML-DSA-44 is called by its name", () => {
-	const a = raw("onekey"), text = JSON.stringify(a);
-	const c = drawn(JSON.parse(text.replaceAll('"algorithm":13',
-	    '"algorithm":18').replace(/(DNSKEY \d+ 3) 13 /g, "$1 18 ")));
-	assert.ok(lastRow(c).boxes.some((b) => b.aside === "ML-DSA-44"));
+/* The last zone's keys, DS and signatures, all of algorithm n. */
+function ofAlgorithm(a: Raw, n: number): Raw {
+	const z = last(a);
+	for (const x of [...z.dnskey, ...z.ds, ...z.signatures])
+		x.algorithm = n;
+	return a;
+}
+
+test("algorithms have the names that the audit gives them", () => {
+	const asides = (a: Raw) => [...new Set(lastRow(drawn(a)).boxes
+	    .map((b) => b.aside).filter((s) => s !== ""))];
+	/* An audit from before korimako gave them. */
+	assert.deepEqual(asides(raw("onekey")), ["ECDSAP256SHA256"]);
+	assert.deepEqual(asides(ofAlgorithm(raw("onekey"), 19)),
+	    ["MTLMLDSA44"]);
+	assert.deepEqual(asides(ofAlgorithm(raw("onekey"), 77)),
+	    ["algorithm 77"]);
+	const a = raw("postquantum");
+	a.policy.algorithms["18"].name = "SOMETHING";
+	assert.deepEqual(asides(a), ["SOMETHING"]);
+	/* The audit says that the registry had none, so nor do we. */
+	a.policy.algorithms["18"].name = null;
+	assert.deepEqual(asides(a), ["algorithm 18"]);
+	a.policy.algorithms["18"].name = "Reserved";
+	assert.deepEqual(asides(a), ["algorithm 18"]);
+});
+
+test("what the registry advises against is said, and breaks nothing", () => {
+	const a = raw("postquantum"), { algorithms, digests } = a.policy;
+	const cautions = () => lastRow(drawn(a)).cautions;
+	assert.deepEqual(cautions(), []);
+	Object.assign(algorithms["18"], { signing: "MUST NOT" });
+	assert.deepEqual(cautions(), ["Has keys for algorithm 18 (MLDSA44): " +
+	    "MUST NOT for signing zones, says IANA's registry."]);
+	assert.equal(drawn(a).look, "chain");
+	assert.match(text(drawn(a)), /\n  Has keys for algorithm 18 /);
+	Object.assign(algorithms["18"], { signing: "NOT RECOMMENDED",
+	    validation: "MUST NOT" });
+	assert.match(cautions()[0], /: NOT RECOMMENDED for signing zones and MUST NOT for validation, says/);
+	Object.assign(algorithms["18"], { signing: null, validation: null });
+	assert.deepEqual(cautions(), ["Has keys for algorithm 18 (MLDSA44), " +
+	    "which IANA's registry does not give for signing zones."]);
+	algorithms["18"].name = null;
+	assert.deepEqual(cautions(), ["Has keys for algorithm 18, which is " +
+	    "not in IANA's registry."]);
+	Object.assign(algorithms["18"], { name: "MLDSA44", signing: "MAY",
+	    validation: "MAY" });
+	digests["2"].delegation = "MUST NOT";
+	assert.deepEqual(cautions(), ["Has a DS with digest type 2 (SHA-256): " +
+	    "MUST NOT for DS records, says IANA's registry."]);
+	/* RECOMMENDED to validate, and not to sign with, as RSASHA1 is. */
+	digests["2"].delegation = "MAY";
+	last(a).ds.push({ ...last(a).ds[0], algorithm: 5 });
+	algorithms["5"] = { name: "RSASHA1", signing: "MUST NOT",
+	    validation: "RECOMMENDED" };
+	assert.deepEqual(cautions(), ["Has a DS for algorithm 5 (RSASHA1): " +
+	    "MUST NOT for signing zones, says IANA's registry."]);
+});
+
+test("a post-quantum zone below others that are not is remarked on", () => {
+	const said = (a: Raw) => drawn(a).rows.map((r) => r.remarks.filter((s) =>
+	    /post-quantum/.test(s)).length);
+	/* Once, at the highest. */
+	const a = raw("postquantum");
+	assert.deepEqual(said(a), [0, 0, 0, 1, 0]);
+	/* Not of one that is broken there, which has worse to hear. */
+	a.zones[3].validation = "bogus";
+	assert.deepEqual(said(a), [0, 0, 0, 0, 0]);
+	/* Nor if the root zone is signed so too, or nothing is. */
+	const all = raw("postquantum");
+	for (const s of all.zones[0].signatures)
+		s.algorithm = 18;
+	for (const k of all.zones[0].dnskey)
+		k.algorithm = 18;
+	assert.deepEqual(said(all), [0, 0, 0, 0, 0]);
+	assert.deepEqual(said(raw("secure")), [0, 0, 0]);
+	const two = raw("onekey");
+	assert.match(lastRow(drawn(ofAlgorithm(two, 19))).remarks[0],
+	    /^Signed with a post-quantum algorithm \(MTLMLDSA44\), but the root zone/);
+});
+
+test("a DS that no validator can use leaves a zone unsigned", () => {
+	const a = ofAlgorithm(raw("onekey"), 2), z = last(a);
+	a.summary.validation = z.validation = "insecure";
+	a.policy.algorithms = { "2": { name: "DH", signing: null,
+	    validation: null } };
+	const c = drawn(a);
+	assert.equal(c.look, "idle");
+	assert.match(c.title, /is not protected by DNSSEC$/);
+	assert.equal(c.detail, `${z.parent} holds a DS for ${z.zone}, but not ` +
+	    `one that validators can use (DH). Resolvers should then treat ` +
+	    `${z.zone} as unsigned. Some do, and some refuse the answer.`);
+});
+
+test("what no validator can use is the digest type, if it is that", () => {
+	const a = raw("onekey"), z = last(a);
+	a.summary.validation = z.validation = "insecure";
+	z.ds = [{ ...z.ds[0], digest_type: 3 }];
+	a.policy.algorithms = { "13": { name: "ECDSAP256SHA256",
+	    signing: "RECOMMENDED", validation: "RECOMMENDED" } };
+	a.policy.digests = { "3": { name: "GOST R 34.11-94",
+	    delegation: "MUST NOT", validation: "MUST NOT" } };
+	assert.match(drawn(a).detail,
+	    /not one that validators can use \(GOST R 34\.11-94\)\./);
+	/* One that has no name, beside an algorithm that is no use either. */
+	z.ds.push({ ...z.ds[0], algorithm: 2, digest_type: 13 });
+	a.policy.algorithms["2"] = { name: "DH", signing: null,
+	    validation: null };
+	a.policy.digests["13"] = { name: null, delegation: null,
+	    validation: null };
+	assert.match(drawn(a).detail,
+	    /can use \(DH, GOST R 34\.11-94 and digest type 13\)\./);
+	/* Audits from before the registry's levels were in them. */
+	delete a.policy.algorithms;
+	delete a.policy.digests;
+	assert.match(drawn(a).detail, /can use \(.*algorithm 2/);
 });
 
 test("the title leaves off the last dot, unless that is the name", () => {

@@ -63,6 +63,10 @@ exactly right, and the words for it too.
 - Do not say more than was checked. korimako checks no signatures in a
   zone that has no DS, so such a zone's keys are "not checked", not "not
   signing".
+- Names and levels of algorithms and digest types come from the audit,
+  which has them from IANA. Never add to `EARLIER` in `src/chain.ts`: it is
+  only for audits kept before 31 December 2026. The one list of our own is
+  `POST_QUANTUM`, since the registry does not say which those are.
 - An unsigned zone, NSEC, a spare key and two keys with one tag are not
   faults.
 - `test/expected` and `public/example.svg` are what people will see. `make

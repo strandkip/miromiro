@@ -5,16 +5,16 @@ Checked 30 December 2026, 16:30 UTC.
 root zone: secure (5 addresses sampled)
   vouched for by: Trust anchor, 38696, from IANA [ok]
   vouched for by: Trust anchor, 20326, from IANA [not in use]
-  key-signing key: 38696 (RSA/SHA-256), signs the keys [ok]
-  key-signing key: 20326 (RSA/SHA-256), published, not signing [not in use]
-  zone-signing key: 8763 (RSA/SHA-256), signs the zone [ok]
-  zone-signing key: 51676 (RSA/SHA-256), published, not signing [not in use]
+  key-signing key: 38696 (RSASHA256), signs the keys [ok]
+  key-signing key: 20326 (RSASHA256), published, not signing [not in use]
+  zone-signing key: 8763 (RSASHA256), signs the zone [ok]
+  zone-signing key: 51676 (RSASHA256), published, not signing [not in use]
   signed: DS for com., names key 19718 [ok]
 
 com.: secure (26 addresses agree)
   vouched for by: DS 19718, in the root zone [ok]
-  key-signing key: 19718 (P-256), signs the keys [ok]
-  zone-signing key: 65344 (P-256), signs the zone [ok]
+  key-signing key: 19718 (ECDSAP256SHA256), signs the keys [ok]
+  zone-signing key: 65344 (ECDSAP256SHA256), signs the zone [ok]
   signed: No DS for google.com., proved by NSEC3, opt-out [ok]
 
 google.com.: not signed (8 addresses agree)
