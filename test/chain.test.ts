@@ -354,6 +354,30 @@ test("a DS that no validator can use leaves a zone unsigned", () => {
 	    `${z.zone} as unsigned. Some do, and some refuse the answer.`);
 });
 
+test("what no validator can use is the digest type, if it is that", () => {
+	const a = raw("onekey"), z = last(a);
+	a.summary.validation = z.validation = "insecure";
+	z.ds = [{ ...z.ds[0], digest_type: 3 }];
+	a.policy.algorithms = { "13": { name: "ECDSAP256SHA256",
+	    signing: "RECOMMENDED", validation: "RECOMMENDED" } };
+	a.policy.digests = { "3": { name: "GOST R 34.11-94",
+	    delegation: "MUST NOT", validation: "MUST NOT" } };
+	assert.match(drawn(a).detail,
+	    /not one that validators can use \(GOST R 34\.11-94\)\./);
+	/* One that has no name, beside an algorithm that is no use either. */
+	z.ds.push({ ...z.ds[0], algorithm: 2, digest_type: 13 });
+	a.policy.algorithms["2"] = { name: "DH", signing: null,
+	    validation: null };
+	a.policy.digests["13"] = { name: null, delegation: null,
+	    validation: null };
+	assert.match(drawn(a).detail,
+	    /can use \(DH, GOST R 34\.11-94 and digest type 13\)\./);
+	/* Audits from before the registry's levels were in them. */
+	delete a.policy.algorithms;
+	delete a.policy.digests;
+	assert.match(drawn(a).detail, /can use \(.*algorithm 2/);
+});
+
 test("the title leaves off the last dot, unless that is the name", () => {
 	const a = raw("secure");
 	a.query.name = ".";

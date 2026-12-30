@@ -122,6 +122,16 @@ const bad: [string, (a: Raw) => unknown][] = [
 		    validation: null } };
 		return a;
 	}],
+	["an algorithm given twice, in two spellings", (a) => {
+		const e = { name: "x", signing: null, validation: null };
+		a.policy.algorithms = { "8": e, "008": e };
+		return a;
+	}],
+	["an algorithm past 255", (a) => {
+		a.policy.algorithms = { "256": { name: "x", signing: null,
+		    validation: null } };
+		return a;
+	}],
 	["a digest type with a name that is not a string", (a) => {
 		a.policy.digests = { "2": { name: 2, delegation: null,
 		    validation: null } };

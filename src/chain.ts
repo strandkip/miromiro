@@ -693,10 +693,21 @@ function reason(a: Audit, z: Zone, uses: KeyUse[]): string {
 		 * Quad9 did as it says with such names, and 1.1.1.1 and Google
 		 * mostly answered SERVFAIL.
 		 */
-		const algs = [...new Set(z.ds.map((d) => d.algorithm))]
-		    .sort((x, y) => x - y).map((n) => algorithm(a, n));
+		const useless = (e: Entry | undefined) => e !== undefined &&
+		    (e.validation === null || e.validation === "MUST NOT");
+		const order = (ns: number[]) => [...new Set(ns)]
+		    .sort((x, y) => x - y);
+		const algs = order(z.ds.map((d) => d.algorithm));
+		const what = [...algs.filter((n) => useless(a.algorithms.get(n)))
+		    .map((n) => algorithm(a, n)),
+		    ...order(z.ds.map((d) => d.digest)).filter((n) =>
+		    useless(a.digests.get(n))).map((n) =>
+		    a.digests.get(n)?.name ?? `digest type ${n}`)];
+		/* An audit from before 31 December 2026 does not say which. */
+		const why = what.length > 0 ? what :
+		    algs.map((n) => algorithm(a, n));
 		return `${start(above)} holds a DS for ${z.name}, but not one that ` +
-		    `validators can use (${and(algs)}). Resolvers should ` +
+		    `validators can use (${and(why)}). Resolvers should ` +
 		    `then treat ${z.name} as unsigned. Some do, and some refuse ` +
 		    `the answer.`;
 	}

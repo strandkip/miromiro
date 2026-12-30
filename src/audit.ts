@@ -213,7 +213,7 @@ function readZone(o: Obj): Zone {
 function entries(o: Obj, k: string, use: string): Map<number, Entry> {
 	const out = new Map<number, Entry>();
 	for (const [n, x] of Object.entries(obj(o[k] ?? {}, k))) {
-		if (!/^\d{1,3}$/.test(n))
+		if (!/^(0|[1-9]\d{0,2})$/.test(n) || Number(n) > 255)
 			throw new AuditError(`${k} has an entry that is no number`);
 		const e = obj(x, `an entry of ${k}`);
 		const say = (f: string) => e[f] === null ? null : str(e, f);
