@@ -1,0 +1,27 @@
+dnssec-failed.org A does not validate
+org. holds a DS for key 42069, and dnssec-failed.org. publishes no such key. Validating resolvers will refuse the answer.
+Checked 30 December 2026, 16:30 UTC.
+
+root zone: secure (5 addresses sampled)
+  vouched for by: Trust anchor, 38696, from IANA [ok]
+  vouched for by: Trust anchor, 20326, from IANA [not in use]
+  key-signing key: 38696 (RSA/SHA-256), signs the keys [ok]
+  key-signing key: 20326 (RSA/SHA-256), published, not signing [not in use]
+  zone-signing key: 8763 (RSA/SHA-256), signs the zone [ok]
+  zone-signing key: 51676 (RSA/SHA-256), published, not signing [not in use]
+  signed: DS for org., names key 725 [ok]
+
+org.: secure (12 addresses agree)
+  vouched for by: DS 725, in the root zone [ok]
+  key-signing key: 725 (RSA/SHA-256), signs the keys [ok]
+  key-signing key: 26974 (RSA/SHA-256), published, no DS [not in use]
+  zone-signing key: 11859 (RSA/SHA-256), signs the zone [ok]
+  zone-signing key: 25488 (RSA/SHA-256), published, not signing [not in use]
+  signed: DS for dnssec-failed.org., names key 42069 [ok]
+
+dnssec-failed.org.: bogus (10 addresses agree)
+  vouched for by: DS 42069, in org. [ok]
+  key-signing key: 42069, not in the zone [FAULT]
+  key-signing key: 50719 (P-256), signature expired 2 July [FAULT]
+  zone-signing key: 32784 (P-256), signs the zone and keys, 9 hours left [cut off]
+  signed: A 96.99.227.255, signature good [cut off]

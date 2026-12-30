@@ -1,0 +1,19 @@
+{
+  "name": "miromiro",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Draws the DNSSEC chain of trust for a name, and where it breaks",
+  "license": "ISC",
+  "type": "module",
+  "scripts": {
+    "test": "make test",
+    "check": "make check"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=22.6"
+  }
+}

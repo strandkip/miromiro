@@ -1,0 +1,23 @@
+sidnlabs.nl A validates
+Every link holds, from IANA's trust anchor to the answer.
+Checked 30 December 2026, 16:30 UTC.
+
+root zone: secure (5 addresses sampled)
+  vouched for by: Trust anchor, 38696, from IANA [ok]
+  vouched for by: Trust anchor, 20326, from IANA [not in use]
+  key-signing key: 38696 (RSA/SHA-256), signs the keys [ok]
+  key-signing key: 20326 (RSA/SHA-256), published, not signing [not in use]
+  zone-signing key: 8763 (RSA/SHA-256), signs the zone [ok]
+  zone-signing key: 51676 (RSA/SHA-256), published, not signing [not in use]
+  signed: DS for nl., names key 17153 [ok]
+
+nl.: secure (6 addresses agree)
+  vouched for by: DS 17153, in the root zone [ok]
+  key-signing key: 17153 (P-256), signs the keys [ok]
+  zone-signing key: 60453 (P-256), signs the zone [ok]
+  signed: DS for sidnlabs.nl., names key 11261 [ok]
+
+sidnlabs.nl.: secure (8 addresses agree)
+  vouched for by: DS 11261, in nl. [ok]
+  key: 11261 (P-256), signs the keys and the zone [ok]
+  signed: A 34.111.90.63, signature good [ok]

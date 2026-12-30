@@ -1,0 +1,27 @@
+rhybar.cz A does not validate
+cz. holds a DS for key 2979, and rhybar.cz. publishes no such key. Validating resolvers will refuse the answer.
+Checked 30 December 2026, 16:30 UTC.
+
+root zone: secure (5 addresses sampled)
+  vouched for by: Trust anchor, 38696, from IANA [ok]
+  vouched for by: Trust anchor, 20326, from IANA [not in use]
+  key-signing key: 38696 (RSA/SHA-256), signs the keys [ok]
+  key-signing key: 20326 (RSA/SHA-256), published, not signing [not in use]
+  zone-signing key: 8763 (RSA/SHA-256), signs the zone [ok]
+  zone-signing key: 51676 (RSA/SHA-256), published, not signing [not in use]
+  signed: DS for cz., names key 20237 [ok]
+
+cz.: secure (7 addresses agree; 1 did not answer)
+  vouched for by: DS 20237, in the root zone [ok]
+  key-signing key: 20237 (P-256), signs the keys [ok]
+  zone-signing key: 26143 (P-256), signs the zone [ok]
+  signed: DS for rhybar.cz., names key 2979 [ok]
+
+rhybar.cz.: bogus (6 addresses agree)
+  vouched for by: DS 2979, in cz. [ok]
+  key-signing key: 2979, not in the zone [FAULT]
+  key-signing key: 25230 (RSA/SHA-1), signature expired 23 October 2025 [FAULT]
+  key-signing key: 64589 (RSA/SHA-1), signature expired 23 October 2025 [FAULT]
+  zone-signing key: 25860 (RSA/SHA-1), signature expired 23 October 2025 [FAULT]
+  zone-signing key: 28443 (RSA/SHA-1), signature expired 23 October 2025 [FAULT]
+  signed: A 217.31.205.50, signature expired 22 October 2025 [FAULT]

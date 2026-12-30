@@ -1,0 +1,26 @@
+ietf.org A validates
+Every link holds, from IANA's trust anchor to the answer.
+Checked 30 December 2026, 16:30 UTC.
+
+root zone: secure (5 addresses sampled)
+  vouched for by: Trust anchor, 38696, from IANA [ok]
+  vouched for by: Trust anchor, 20326, from IANA [not in use]
+  key-signing key: 38696 (RSA/SHA-256), signs the keys [ok]
+  key-signing key: 20326 (RSA/SHA-256), published, not signing [not in use]
+  zone-signing key: 8763 (RSA/SHA-256), signs the zone [ok]
+  zone-signing key: 51676 (RSA/SHA-256), published, not signing [not in use]
+  signed: DS for org., names key 725 [ok]
+
+org.: secure (12 addresses agree)
+  vouched for by: DS 725, in the root zone [ok]
+  key-signing key: 725 (RSA/SHA-256), signs the keys [ok]
+  key-signing key: 26974 (RSA/SHA-256), published, no DS [not in use]
+  zone-signing key: 11859 (RSA/SHA-256), signs the zone [ok]
+  zone-signing key: 25488 (RSA/SHA-256), published, not signing [not in use]
+  signed: DS for ietf.org., names key 2371 [ok]
+
+ietf.org.: secure (read through 1.1.1.1)
+  vouched for by: DS 2371, in org. [ok]
+  key-signing key: 2371 (P-256), signs the keys [ok]
+  zone-signing key: 34505 (P-256), signs the zone [ok]
+  signed: A 104.16.44.99, and 1 more, signature good [ok]
