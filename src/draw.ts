@@ -39,6 +39,8 @@ const HEIGHT = 52;		/* of a box */
 const PITCH = 84;		/* from one box to the one below */
 const LEFT = [205, 418, 697, 976];
 const WIDE = [170, 236, 236, 256];
+/* Where the line from a zone to the next one goes down. */
+const DOWN = LEFT[3] + WIDE[3] / 2;
 const HEADINGS = ["Vouched for by", "Key-signing keys",
     "Zone-signing keys", "What is signed"];
 const NAME = 165;		/* the width of a zone's name */
@@ -50,6 +52,7 @@ const STYLE = `text{font-family:Helvetica,Arial,sans-serif;fill:#23272b}
 .k{font-size:17px;font-weight:700}
 .k.fault,.s.fault{fill:#b3261e}
 .s.chain{fill:#0b6e69}
+.s.caution{fill:#8a5a00}
 .note{font-size:12px;fill:#8a5a00}
 .row{fill:#fff;stroke:#d9d6cc}
 .box{stroke-width:2}
@@ -272,7 +275,7 @@ function legend(d: Drawing, c: Chain, y: number): void {
 	if (looks.has("chain"))
 		entries.push(["chain", "unbroken from the trust anchor"]);
 	if (looks.has("cut"))
-		entries.push(["cut", "good, but cut off from it"]);
+		entries.push(["cut", "outside that chain"]);
 	if (looks.has("fault"))
 		entries.push(["fault", "broken link"]);
 	if (idle)
@@ -311,10 +314,13 @@ export function draw(c: Chain, heading = true): string {
 		const side = drawSide(r, row, y);
 		const deep = Math.max(1, ...row.boxes.map((b) => b.line + 1));
 		const boxes = PAD + deep * PITCH;
-		row.remarks.forEach((s, i) => r.text(LEFT[0],
-		    y + boxes + 6 + i * 18, fit(s, 13, WIDTH - LEFT[0] - 32),
-		    "s"));
-		const height = Math.max(side, boxes + row.remarks.length * 18);
+		/* Clear of the line down to the next zone. */
+		const below = [...row.cautions.map((s) => [s, "s caution"]),
+		    ...row.remarks.map((s) => [s, "s"])].flatMap(([s, look]) =>
+		    lines(s, 13, DOWN - LEFT[0] - 16).map((l) => [l, look]));
+		below.forEach(([s, look], i) => r.text(LEFT[0],
+		    y + boxes + 6 + i * 18, s, look));
+		const height = Math.max(side, boxes + below.length * 18);
 		d.parts.push(`<rect x="${EDGE}" y="${y}" ` +
 		    `width="${WIDTH - 2 * EDGE}" height="${height}" rx="8" ` +
 		    `class="row"/>`);
@@ -330,7 +336,7 @@ export function draw(c: Chain, heading = true): string {
 		if (x === null || !c.rows[i].boxes.includes(x.from))
 			return;
 		/* Down the right of the box, round, and in from above. */
-		const x1 = LEFT[3] + WIDE[3] / 2, x2 = LEFT[0] + WIDE[0] / 2;
+		const x1 = DOWN, x2 = LEFT[0] + WIDE[0] / 2;
 		const across = tops[i + 1] - GAP / 2;
 		d.path(`M${x1} ${middle(x.from, tops[i])}V${across}H${x2}` +
 		    `V${tops[i + 1] + PAD}`, `link ${x.look}`);

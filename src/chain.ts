@@ -26,7 +26,7 @@
  * drawing of it, and text.ts the words.
  */
 
-import type { Audit, DS, Key, Query, Sig, SigResult, Zone } from
+import type { Audit, DS, Entry, Key, Query, Sig, SigResult, Zone } from
     "./audit.ts";
 
 /*
@@ -70,6 +70,7 @@ export interface Row {
 	state: string;
 	look: Look;
 	groups: Group[];
+	cautions: string[];	/* what the registry advises against */
 	remarks: string[];
 	boxes: Box[];
 	links: Link[];
@@ -99,10 +100,28 @@ const MONTHS = ["January", "February", "March", "April", "May", "June",
 
 const HOUR = 3600 * 1000, DAY = 24 * HOUR;
 
-/* Short names; the IANA registry's mnemonics are too long for a box. */
-const ALGORITHMS: Record<number, string> = { 5: "RSA/SHA-1",
-    7: "RSA/SHA-1", 8: "RSA/SHA-256", 10: "RSA/SHA-512", 13: "P-256",
-    14: "P-384", 15: "Ed25519", 16: "Ed448", 18: "ML-DSA-44" };
+/*
+ * IANA's mnemonics on 3 December 2026, for the audits kept before korimako
+ * gave the registry's own with each. No newer audit needs them, so there is
+ * nothing here to keep up to date.
+ */
+const EARLIER = new Map([[5, "RSASHA1"], [7, "RSASHA1-NSEC3-SHA1"],
+    [8, "RSASHA256"], [10, "RSASHA512"], [13, "ECDSAP256SHA256"],
+    [14, "ECDSAP384SHA384"], [15, "ED25519"], [16, "ED448"],
+    [18, "MLDSA44"], [19, "MTLMLDSA44"]]);
+
+/*
+ * The algorithms whose signatures a quantum computer is not expected to be
+ * able to forge. The registry does not say which they are.
+ */
+const POST_QUANTUM = [18, 19];
+
+function algorithm(a: Audit, n: number): string {
+	const e = a.algorithms.get(n);
+	const name = e === undefined ? EARLIER.get(n) : e.name;
+	return name === undefined || name === null || name === "Reserved" ?
+	    `algorithm ${n}` : name;
+}
 
 export function zoneName(name: string): string {
 	return name === "." ? "the root zone" : name;
@@ -241,6 +260,7 @@ class RowMaker {
 			look: secure ? "chain" : z.state === "bogus" ? "fault" :
 			    "idle",
 			groups: this.groups(),
+			cautions: [],
 			remarks: [],
 			boxes: [],
 			links: [],
@@ -454,8 +474,7 @@ class RowMaker {
 			look = secure && (column === 2 || u.named) ? "chain" : "cut";
 		}
 		return this.add(column, `${u.key.tag}`, sub, look, { wide,
-		    aside: ALGORITHMS[u.key.algorithm] ??
-		    `algorithm ${u.key.algorithm}`,
+		    aside: algorithm(this.a, u.key.algorithm),
 		    note: timeLeft([...(u.overKeys ? [u.overKeys] : []),
 		    ...u.overZone], now) });
 	}
@@ -509,6 +528,55 @@ class RowMaker {
 				this.row.remarks.push(`${count} keys share the tag ` +
 				    `${tag}, which is allowed, but confuses some ` +
 				    `software.`);
+	}
+
+	/*
+	 * What the registry says against the algorithms and digest types in
+	 * use. It is said beside the drawing, not in it, since the chain holds
+	 * all the same: a level is advice to signers, and what it does to
+	 * validators shows in the zone's state.
+	 */
+	addCautions(): void {
+		const { algorithms, digests } = this.a;
+		if (algorithms.size === 0)
+			return;
+		const against = (l: string | null | undefined) =>
+		    l === "MUST NOT" || l === "NOT RECOMMENDED";
+		const say = (has: string, what: string, n: number,
+		    e: Entry | undefined, use: string) => {
+			const it = `${has} ${what} ${n}`;
+			if (e === undefined || e.name === null) {
+				this.row.cautions.push(`${it}, which is not in IANA's ` +
+				    `registry.`);
+				return;
+			}
+			const no = [...(against(e.use) ? [`${e.use} for ${use}`] : []),
+			    ...(against(e.validation) ?
+			    [`${e.validation} for validation`] : [])];
+			if (e.use === null)
+				this.row.cautions.push(`${it} (${e.name}), which IANA's ` +
+				    `registry does not give for ${use}.`);
+			else if (no.length > 0)
+				this.row.cautions.push(`${it} (${e.name}): ${and(no)}, ` +
+				    `says IANA's registry.`);
+		};
+		const order = (ns: number[]) => [...new Set(ns)]
+		    .sort((x, y) => x - y);
+		const keys = this.z.keys.map((k) => k.algorithm);
+		for (const n of order([...keys,
+		    ...this.z.ds.map((d) => d.algorithm)]))
+			say(keys.includes(n) ? "Has keys for" : "Has a DS for",
+			    "algorithm", n, algorithms.get(n), "signing zones");
+		for (const n of order(this.z.ds.map((d) => d.digest)))
+			say("Has a DS with", "digest type", n, digests.get(n),
+			    "DS records");
+	}
+
+	/* The post-quantum algorithms that sign the zone's keys. */
+	postQuantum(): number[] {
+		return POST_QUANTUM.filter((n) => this.uses.some((u) =>
+		    u.key.algorithm === n && u.overKeys !== null &&
+		    !failed(u.overKeys.result)));
 	}
 
 	/* Draw the last column's box, and its links from those who sign it. */
@@ -618,11 +686,32 @@ function reason(a: Audit, z: Zone, uses: KeyUse[]): string {
 	const found = a.findings.find((f) => f.zone === z.name &&
 	    (f.severity === "error" || f.code === "unsupported-by-tool"));
 	const told = sentence(found?.message ?? "");
+	if (z.state === "insecure" && z.ds.length > 0) {
+		/*
+		 * RFC 4035 section 5.2: nothing in the DS records is of use to a
+		 * validator, so there is no chain to follow. On 30 December 2026
+		 * Quad9 did as it says with such names, and 1.1.1.1 and Google
+		 * mostly answered SERVFAIL.
+		 */
+		const algs = [...new Set(z.ds.map((d) => d.algorithm))]
+		    .sort((x, y) => x - y).map((n) => algorithm(a, n));
+		return `${start(above)} holds a DS for ${z.name}, but not one that ` +
+		    `validators can use (${and(algs)}). Resolvers should ` +
+		    `then treat ${z.name} as unsigned. Some do, and some refuse ` +
+		    `the answer.`;
+	}
 	if (z.state === "insecure")
-		return z.ds.length > 0 ? told :
-		    `${start(above)} proves that it holds no DS for ${z.name}, so ` +
+		return `${start(above)} proves that it holds no DS for ${z.name}, so ` +
 		    `the chain of trust ends there. That is not a fault: ` +
 		    `resolvers accept the answer unchecked.`;
+	const unknown = [...new Set(z.sigs.filter((s) => s.result ===
+	    "unsupported").map((s) => s.algorithm))].sort((x, y) => x - y);
+	if (z.state === "indeterminate" && unknown.length > 0)
+		return `${start(z.name)} is signed with ` +
+		    `${and(unknown.map((n) => algorithm(a, n)))}, which this site cannot ` +
+		    `check, so it can say neither that the chain holds nor that ` +
+		    `it is broken. Resolvers that cannot check it either accept ` +
+		    `the answer as if it were unsigned.`;
 	if (z.state === "indeterminate")
 		return told || `What was read is not enough to judge ${z.name}`;
 	const refuse = " Validating resolvers will refuse the answer.";
@@ -717,11 +806,28 @@ export function chain(a: Audit): Chain {
 		makers.push(m);
 		m.addVouchers();
 		m.addKeys();
+		m.addCautions();
 		if (i + 1 < a.zones.length)
 			m.delegation(a.zones[i + 1]);
 		else
 			m.answer();
 	});
+	/*
+	 * A post-quantum signature is worth no more than those above it, and
+	 * today no zone has one whose parents all do. It is said once, at the
+	 * highest zone.
+	 */
+	const pq = makers.findIndex((m) => m.postQuantum().length > 0);
+	if (pq > 0 && makers[pq].z.state !== "bogus") {
+		const m = makers[pq];
+		const names = m.postQuantum().map((n) => algorithm(a, n));
+		m.row.remarks.push(`Signed with ${names.length === 1 ?
+		    "a post-quantum algorithm" : "post-quantum algorithms"} ` +
+		    `(${and(names)}), but ${and(a.zones.slice(0, pq).map((z) =>
+		    zoneName(z.name)))} above it ${pq === 1 ? "is" : "are"} not. ` +
+		    `Someone who could forge their signatures could still ` +
+		    `forge this chain.`);
+	}
 	const descents = makers.slice(1).map((m, i): Descent | null => {
 		const from = makers[i].item;
 		if (from === null || m.vouchers.length === 0)

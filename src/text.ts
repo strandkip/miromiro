@@ -54,7 +54,7 @@ export function text(c: Chain): string {
 		for (const b of [...r.boxes].sort((x, y) => x.column - y.column ||
 		    x.line - y.line))
 			out.push(line(b));
-		for (const s of r.remarks)
+		for (const s of [...r.cautions, ...r.remarks])
 			out.push(`  ${s}`);
 	}
 	return out.map(plain).join("\n") + "\n";

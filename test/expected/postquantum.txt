@@ -1,0 +1,35 @@
+valid.alg18.dnstest.dev A validates
+Every link holds, from IANA's trust anchor to the answer.
+Checked 30 December 2026, 19:10 UTC.
+
+root zone: secure (4 addresses sampled; 1 did not answer)
+  vouched for by: Trust anchor, 38696, from IANA [ok]
+  vouched for by: Trust anchor, 20326, from IANA [not in use]
+  key-signing key: 38696 (RSASHA256), signs the keys [ok]
+  key-signing key: 20326 (RSASHA256), published, not signing [not in use]
+  zone-signing key: 8763 (RSASHA256), signs the zone [ok]
+  zone-signing key: 51676 (RSASHA256), published, not signing [not in use]
+  signed: DS for dev., names key 60074 [ok]
+
+dev.: secure (5 addresses sampled)
+  vouched for by: DS 60074, in the root zone [ok]
+  key-signing key: 60074 (RSASHA256), signs the keys [ok]
+  zone-signing key: 994 (RSASHA256), signs the zone [ok]
+  signed: DS for dnstest.dev., names key 2371 [ok]
+
+dnstest.dev.: secure (read through 1.1.1.1)
+  vouched for by: DS 2371, in dev. [ok]
+  key-signing key: 2371 (ECDSAP256SHA256), signs the keys [ok]
+  zone-signing key: 34505 (ECDSAP256SHA256), signs the zone [ok]
+  signed: DS for alg18.dnstest.dev., names key 25195 [ok]
+
+alg18.dnstest.dev.: secure (read through 1.1.1.1)
+  vouched for by: DS 25195, in dnstest.dev. [ok]
+  key: 25195 (MLDSA44), signs the keys and the zone [ok]
+  signed: DS for valid.alg18.dnstest.dev., names key 23176 [ok]
+  Signed with a post-quantum algorithm (MLDSA44), but the root zone, dev. and dnstest.dev. above it are not. Someone who could forge their signatures could still forge this chain.
+
+valid.alg18.dnstest.dev.: secure (read through 1.1.1.1)
+  vouched for by: DS 23176, in alg18.dnstest.dev. [ok]
+  key: 23176 (MLDSA44), signs the keys and the zone [ok]
+  signed: A 188.114.96.0, and 1 more, signature good [ok]

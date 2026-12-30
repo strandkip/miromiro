@@ -7,6 +7,7 @@
 .k{font-size:17px;font-weight:700}
 .k.fault,.s.fault{fill:#b3261e}
 .s.chain{fill:#0b6e69}
+.s.caution{fill:#8a5a00}
 .note{font-size:12px;fill:#8a5a00}
 .row{fill:#fff;stroke:#d9d6cc}
 .box{stroke-width:2}
@@ -61,25 +62,25 @@
 <g>
 <rect x="418" y="132" width="236" height="52" rx="8" class="box chain"/>
 <text x="430" y="154" class="k">38696</text>
-<text x="642" y="153" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="642" y="153" class="s" text-anchor="end">RSASHA256</text>
 <text x="430" y="173" class="s">signs the keys</text>
 </g>
 <g>
 <rect x="418" y="216" width="236" height="52" rx="8" class="box idle"/>
 <text x="430" y="238" class="k">20326</text>
-<text x="642" y="237" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="642" y="237" class="s" text-anchor="end">RSASHA256</text>
 <text x="430" y="257" class="s">published, not signing</text>
 </g>
 <g>
 <rect x="697" y="132" width="236" height="52" rx="8" class="box chain"/>
 <text x="709" y="154" class="k">8763</text>
-<text x="921" y="153" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="921" y="153" class="s" text-anchor="end">RSASHA256</text>
 <text x="709" y="173" class="s">signs the zone</text>
 </g>
 <g>
 <rect x="697" y="216" width="236" height="52" rx="8" class="box idle"/>
 <text x="709" y="238" class="k">51676</text>
-<text x="921" y="237" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="921" y="237" class="s" text-anchor="end">RSASHA256</text>
 <text x="709" y="257" class="s">published, not signing</text>
 </g>
 <g>
@@ -113,25 +114,25 @@
 <g>
 <rect x="418" y="364" width="236" height="52" rx="8" class="box chain"/>
 <text x="430" y="386" class="k">725</text>
-<text x="642" y="385" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="642" y="385" class="s" text-anchor="end">RSASHA256</text>
 <text x="430" y="405" class="s">signs the keys</text>
 </g>
 <g>
 <rect x="697" y="364" width="236" height="52" rx="8" class="box chain"/>
 <text x="709" y="386" class="k">11859</text>
-<text x="921" y="385" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="921" y="385" class="s" text-anchor="end">RSASHA256</text>
 <text x="709" y="405" class="s">signs the zone</text>
 </g>
 <g>
 <rect x="697" y="448" width="236" height="52" rx="8" class="box idle"/>
 <text x="709" y="470" class="k">25488</text>
-<text x="921" y="469" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="921" y="469" class="s" text-anchor="end">RSASHA256</text>
 <text x="709" y="489" class="s">published, not signing</text>
 </g>
 <g>
 <rect x="418" y="448" width="236" height="52" rx="8" class="box idle"/>
 <text x="430" y="470" class="k">26974</text>
-<text x="642" y="469" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="642" y="469" class="s" text-anchor="end">RSASHA256</text>
 <text x="430" y="489" class="s">published, no DS</text>
 </g>
 <g>
@@ -172,14 +173,14 @@
 <g>
 <rect x="697" y="596" width="236" height="52" rx="8" class="box cut"/>
 <text x="709" y="618" class="k">32784</text>
-<text x="921" y="617" class="s" text-anchor="end">P-256</text>
+<text x="921" y="617" class="s" text-anchor="end">ECDSAP256SHA256</text>
 <text x="709" y="637" class="s">signs the zone and keys</text>
 <text x="709" y="663" class="note">9 hours left</text>
 </g>
 <g>
 <rect x="418" y="680" width="236" height="52" rx="8" class="box fault"/>
 <text x="430" y="702" class="k fault">50719</text>
-<text x="642" y="701" class="s" text-anchor="end">P-256</text>
+<text x="642" y="701" class="s" text-anchor="end">ECDSAP256SHA256</text>
 <text x="430" y="721" class="s fault">signature expired 2 July</text>
 </g>
 <g>
@@ -190,10 +191,10 @@
 <path d="M24 812h40" class="link chain"/>
 <text x="74" y="817" class="s">unbroken from the trust anchor</text>
 <path d="M279.749 812h40" class="link cut"/>
-<text x="329.749" y="817" class="s">good, but cut off from it</text>
-<path d="M490.713 812h40" class="link fault"/>
-<text x="540.713" y="817" class="s">broken link</text>
-<rect x="631.568" y="800" width="40" height="24" rx="8" class="box idle"/>
-<text x="681.568" y="817" class="s">published, not in use</text>
+<text x="329.749" y="817" class="s">outside that chain</text>
+<path d="M459.64300000000003 812h40" class="link fault"/>
+<text x="509.64300000000003" y="817" class="s">broken link</text>
+<rect x="600.498" y="800" width="40" height="24" rx="8" class="box idle"/>
+<text x="650.498" y="817" class="s">published, not in use</text>
 <text x="1248" y="817" class="s" text-anchor="end">30 December 2026, 16:30 UTC</text>
 </svg>

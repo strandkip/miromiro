@@ -63,11 +63,22 @@ test("what is broken has a cross, and what is not has none", () => {
 	assert.equal(crosses("unsigned"), 0);
 });
 
+test("a caution is under its zone, and a long line is folded", () => {
+	const a = raw("postquantum");
+	a.policy.digests["2"].delegation = "MUST NOT";
+	const svg = draw(drawn(a));
+	assert.match(svg, /class="s caution"[^>]*>Has a DS with digest type 2/);
+	/* All of the remark is there, on two lines. */
+	assert.match(svg, />Signed with a post-quantum [^<]*</);
+	assert.match(svg, />could still forge this chain\.</);
+	assert.doesNotMatch(svg, />Signed with [^<]*\u2026/);
+});
+
 test("the legend explains only what is drawn", () => {
 	assert.match(draw(drawn(raw("broken"))), />broken link</);
-	assert.match(draw(drawn(raw("broken"))), />good, but cut off/);
+	assert.match(draw(drawn(raw("broken"))), />outside that chain/);
 	assert.doesNotMatch(draw(drawn(raw("secure"))), />broken link</);
-	assert.doesNotMatch(draw(drawn(raw("secure"))), />good, but cut off/);
+	assert.doesNotMatch(draw(drawn(raw("secure"))), />outside that chain/);
 });
 
 test("what a stranger's zone says cannot get out of the text", () => {
