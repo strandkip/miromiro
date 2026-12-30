@@ -141,8 +141,11 @@ function num(o: Obj, k: string): number {
 }
 
 function time(o: Obj, k: string): number {
-	const x = Date.parse(str(o, k));
-	if (Number.isNaN(x))
+	const s = str(o, k);
+	const x = Date.parse(s);
+	/* As korimako writes them: Date.parse also takes "2026" and more. */
+	if (Number.isNaN(x) ||
+	    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d+)?Z$/.test(s))
 		throw new AuditError(`${k} is not a time`);
 	return x;
 }

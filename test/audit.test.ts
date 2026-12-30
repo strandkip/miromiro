@@ -82,6 +82,18 @@ const bad: [string, (a: Raw) => unknown][] = [
 		last(a).signatures[0].expiration = "soon";
 		return a;
 	}],
+	["a thirteenth month", (a) => {
+		last(a).signatures[0].expiration = "2026-13-01T00:00:00Z";
+		return a;
+	}],
+	["a time that is only a year", (a) => {
+		last(a).signatures[0].expiration = "2026";
+		return a;
+	}],
+	["a time in no zone", (a) => {
+		a.vantage.started = "2026-12-30T16:30:11";
+		return a;
+	}],
 	["a tag too big", (a) => { last(a).dnskey[0].key_tag = 65536; return a; }],
 	["a tag below nought", (a) => { last(a).ds[0].key_tag = -1; return a; }],
 	["a tag that is not whole", (a) => {

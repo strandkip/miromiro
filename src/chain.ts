@@ -135,15 +135,18 @@ export function keyTag(record: string): number | null {
 	const at = f.indexOf("DNSKEY");
 	if (at < 0 || f.length < at + 5)
 		return null;
-	const flags = Number(f[at + 1]);
+	const [flags, protocol, algorithm] = f.slice(at + 1, at + 4)
+	    .map((x) => /^\d{1,5}$/.test(x) ? Number(x) : 65536);
+	if (flags > 65535 || protocol > 255 || algorithm > 255)
+		return null;
 	let key: string;
 	try {
 		key = atob(f.slice(at + 4).join(""));
 	} catch {
 		return null;
 	}
-	const b = [flags >> 8, flags & 255, Number(f[at + 2]),
-	    Number(f[at + 3]), ...Array.from(key, (c) => c.charCodeAt(0))];
+	const b = [flags >> 8, flags & 255, protocol, algorithm,
+	    ...Array.from(key, (c) => c.charCodeAt(0))];
 	const sum = b.reduce((n, x, i) => n + (i & 1 ? x : x << 8), 0);
 	return (sum + (sum >> 16)) & 0xffff;
 }

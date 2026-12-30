@@ -283,6 +283,7 @@ test("time left is told only when it is short", () => {
 	assert.equal(note(9.5 * 3600e3), "9 hours left");
 	assert.equal(note(1.5 * 3600e3), "1 hour left");
 	assert.equal(note(60e3), "expires within the hour");
+	assert.equal(note(-3 * 3600e3), "expires within the hour");
 });
 
 test("a date has its year only when it is another year", () => {
@@ -308,4 +309,8 @@ test("key tags agree with korimako's", () => {
 	}
 	assert.equal(keyTag("a. 1 IN DNSKEY 257 3 13 !!!"), null);
 	assert.equal(keyTag("a. 1 IN A 192.0.2.1"), null);
+	assert.notEqual(keyTag("a. 1 IN DNSKEY 257 3 13 AAAA"), null);
+	for (const s of ["x 3 13", "257x 3 13", "65536 3 13", "257 256 13",
+	    "257 3 -1", "257 3 256"])
+		assert.equal(keyTag(`a. 1 IN DNSKEY ${s} AAAA`), null, s);
 });
