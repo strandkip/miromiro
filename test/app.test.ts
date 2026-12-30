@@ -466,6 +466,7 @@ test("no page has a script, and public/ holds only what they use",
 	const pages = (await Promise.all(["/", "/example.org", "/other.example",
 	    "/example.org/history"].map(async (p) => (await w.get(p, HTML))
 	    .text()))).join("");
+	assert.equal(pages.split('/ipr/7392/">').length, 5);
 	assert.doesNotMatch(pages, /<script|javascript:| on\w+=/i);
 	const files = readdirSync(new URL("../public", import.meta.url));
 	for (const f of files)
