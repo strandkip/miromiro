@@ -97,7 +97,7 @@ export function readType(typed: string): string {
 	if (!isType(s))
 		throw new NameError("That is not a type of record. Types are " +
 		    "written like MX, or TYPE65 for one without a name.");
-	if (s === "RRSIG" || s === "TYPE46")
+	if (/^(RRSIG|TYPE0*46)$/.test(s))
 		throw new NameError("An RRSIG is a signature, and nothing signs " +
 		    "it. Check the type that it covers.");
 	return s;

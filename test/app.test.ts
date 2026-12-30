@@ -166,7 +166,9 @@ test("a type by its number is kept by its name", async () => {
 	const w = new World();
 	const given = w.korimako;
 	w.korimako = (name, type) => given(name, type === "TYPE65" ? "HTTPS" :
-	    type);
+	    type === "TYPE1" ? "A" : type);
+	assert.equal((await w.check("example.org", {}, "TYPE1")).headers
+	    .get("location"), "/example.org/20261230T160000Z");
 	assert.equal((await w.check("example.org", {}, "type65")).headers
 	    .get("location"), "/example.org/HTTPS/20261230T160000Z");
 	assert.equal((await w.check("example.org", {}, "TYPE999")).headers
@@ -177,7 +179,9 @@ test("a type by its number is kept by its name", async () => {
 		assert.equal((await w.check("example.org", {}, asked)).status,
 		    502);
 	}
-	assert.equal(w.r2.size, 2);
+	assert.equal(w.r2.size, 3);
+	assert.match(await (await w.get("/example.org/MX/20261230T160000Z",
+	    HTML)).text(), /not checked here for MX then[^]*Also checked: /);
 });
 
 test("a type that cannot be checked", async () => {
@@ -240,6 +244,8 @@ test("one address for each page", async () => {
 		["/example.org/mx", "/example.org/MX"],
 		["/Example.org/mx/history/", "/example.org/MX/history"],
 		["/example.org/A", "/example.org"],
+		["/example.org/History", "/example.org/history"],
+		["/example.org/mx/HISTORY", "/example.org/MX/history"],
 		["/example.org/a/history", "/example.org/history"],
 		["/example.org/A/20261230T160000Z.svg",
 		    "/example.org/20261230T160000Z.svg"],

@@ -203,12 +203,14 @@ async function page(url: URL, form: Form, store: Store): Promise<Response> {
 	const rest = parts.slice(1);
 	let type = PLAIN;
 	if (rest.length > 0 && /^[a-z][a-z0-9-]{0,15}$/i.test(rest[0]) &&
-	    rest[0] !== "history")
+	    rest[0].toLowerCase() !== "history")
 		try {
 			type = readType(rest.shift()!);
 		} catch {
 			return missing(form);
 		}
+	if (rest[0]?.toLowerCase() === "history")
+		rest[0] = "history";
 	const right = [pathOf(name, type), ...rest].join("/");
 	if (right !== url.pathname)
 		return moved(301, right);
@@ -237,7 +239,7 @@ async function page(url: URL, form: Form, store: Store): Promise<Response> {
 		if (r === null)
 			return note(form, 404, "No such check",
 			    `${subject(name)} was not checked here for ${type} ` +
-			    "then.", { name, type });
+			    "then.", { name, type, types: await store.types(name) });
 	} else
 		return missing(form);
 	return r ?? note(form, 404, "Not checked yet",

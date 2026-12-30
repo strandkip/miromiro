@@ -88,5 +88,6 @@ test("types as people type them", () => {
 	/* Nothing that could be a time, or more than one part of a path. */
 	for (const typed of ["20261230T155512Z", "1", "-A", "A/B", "A.B", "A B"])
 		assert.throws(() => readType(typed), NameError);
-	assert.throws(() => readType("rrsig"), /nothing signs it/);
+	for (const typed of ["rrsig", "TYPE46", "type046"])
+		assert.throws(() => readType(typed), /nothing signs it/);
 });
