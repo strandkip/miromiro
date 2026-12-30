@@ -27,7 +27,7 @@
 		{
 			"binding": "DB",
 			"database_name": "miromiro",
-			"database_id": "00000000-0000-0000-0000-000000000000",
+			"database_id": "788d6364-8c80-4f3c-8233-49909062ce96",
 			"migrations_dir": "migrations"
 		}
 	],
