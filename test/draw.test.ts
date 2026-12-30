@@ -27,10 +27,10 @@ import { text } from "../src/text.ts";
 import { NAMES, drawn, last, raw } from "./helpers.ts";
 import { wellFormed } from "./xml.ts";
 
-/* docs/example.svg is the README's, and the drawing to look at. */
+/* public/example.svg is the README's, and the drawing to look at. */
 test("the drawing in the README is the drawing we make", () => {
 	assert.equal(draw(drawn(raw("broken"))), readFileSync(
-	    new URL("../docs/example.svg", import.meta.url), "utf8"));
+	    new URL("../public/example.svg", import.meta.url), "utf8"));
 });
 
 for (const name of NAMES)
@@ -110,4 +110,12 @@ test("wrap breaks at dots, but not at escaped ones", () => {
 	const many = wrap("a.".repeat(120), 17, 165);
 	assert.equal(many.length, 3);
 	assert.ok(many.every((l) => measure(l, 17) <= 165));
+});
+
+test("without its heading, nothing is cut off at the top", () => {
+	const svg = draw(drawn(raw("secure")), false);
+	const ys = [...svg.matchAll(/<text x="[\d.]+" y="(-?[\d.]+)"/g)]
+	    .map((m) => Number(m[1]));
+	assert.ok(Math.min(...ys) >= 13 && Math.min(...ys) < 40);
+	assert.doesNotMatch(svg, /class="t"/);
 });

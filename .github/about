@@ -5,7 +5,7 @@
 rank: 78
 description: Draws the DNSSEC chain of trust for a name, from the root zone down, and shows where it breaks.
 state: new
-note: it draws stored audits; the site, whybogus.org, is still to be built
+note: the site, whybogus.org, is written and not open yet
 agents: Draws the DNSSEC chain of trust for a name as SVG or text, from
 agents: an audit by korimako's `dns_audit`: each zone, its keys and
 agents: signatures, and where the chain breaks. There is no service to

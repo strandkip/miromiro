@@ -1,0 +1,391 @@
+/*
+ * Copyright (c) 2026 Joe Abley
+ *
+ * Permission to use, copy, modify, and distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ *
+ * Where any part of this software is not protected by copyright, the
+ * author claims no rights in it, and anyone may use, copy, modify and
+ * distribute it for any purpose without restriction. The disclaimer
+ * above applies to it too.
+ */
+
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { handleRequest } from "../src/app.ts";
+import { clientKey } from "../src/client.ts";
+import * as limits from "../src/limits.ts";
+import { readCapped } from "../src/store.ts";
+import { raw } from "./helpers.ts";
+import { SITE, tool, World } from "./world.ts";
+import { wellFormed } from "./xml.ts";
+
+const HTML = "text/html,application/xhtml+xml,*/*;q=0.8";
+
+test("a check is made, kept and shown in every form", async () => {
+	const w = new World();
+	const r = await w.check("WWW.Example.org.",
+	    { "cf-connecting-ip": "192.0.2.7", origin: SITE });
+	assert.equal(r.status, 303);
+	assert.equal(r.headers.get("location"),
+	    "/www.example.org/20261230T160000Z");
+	assert.deepEqual(w.asked[0].body.params, { name: "dns_audit",
+	    arguments: { name: "www.example.org.", type: "A", format: "json",
+	    evidence: true } });
+	assert.equal(w.asked[0].client, "192.0.2.7");
+	assert.deepEqual([...w.r2.keys()],
+	    ["audits/www.example.org/A/20261230T160000Z.json.gz"]);
+
+	const at = r.headers.get("location")!;
+	const words = await w.get(at);
+	assert.match(words.headers.get("content-type")!, /^text\/plain/);
+	assert.match(await words.text(), /^www\.example\.org A validates\n/);
+	const page = await (await w.get(at, HTML)).text();
+	assert.match(page, /<h1>.*www\.example\.org A validates<\/h1>/);
+	assert.match(page, /<svg /);
+	assert.ok(page.includes(`href="${at}.json"`));
+	/* The heading is the page's, so the drawing does not repeat it. */
+	assert.equal(page.match(/class="t"/g), null);
+	const svg = await w.get(`${at}.svg`, HTML);
+	assert.equal(svg.headers.get("content-type"), "image/svg+xml");
+	const drawing = await svg.text();
+	wellFormed(drawing);
+	assert.match(drawing, /class="t">www\.example\.org A validates/);
+	const txt = await w.get(`${at}.txt`, HTML);
+	assert.match(txt.headers.get("content-type")!, /^text\/plain/);
+
+	/* The JSON is what korimako said, whole. */
+	const want = structuredClone(w.audit);
+	want.query.name = "www.example.org.";
+	want.vantage.started = "2026-12-30T16:00:00.000Z";
+	for (const x of [await w.get(`${at}.json`, HTML),
+	    await w.get(at, "application/json"),
+	    await w.get("/www.example.org", "application/json")])
+		assert.deepEqual(await x.json(), want);
+});
+
+test("nothing is kept about who asked", async () => {
+	const w = new World();
+	await w.check("example.org", { "cf-connecting-ip": "192.0.2.77",
+	    "user-agent": "Snoop/1" });
+	const [gz] = w.r2.values();
+	const kept = await readCapped(new Blob([gz.slice()]).stream()
+	    .pipeThrough(new DecompressionStream("gzip")), 1e7);
+	const rows = JSON.stringify(["checks", "counts"].map((t) =>
+	    w.sqlite.prepare(`SELECT * FROM ${t}`).all()));
+	assert.match(rows, /example\.org/);
+	for (const s of [kept!, rows, ...w.r2.keys()])
+		assert.doesNotMatch(s, /192\.0\.2\.77|Snoop/);
+});
+
+test("a name checked a moment ago is not checked again", async () => {
+	const w = new World();
+	const first = (await w.check("example.org")).headers.get("location");
+	w.now += limits.FRESH_MS - 1;
+	assert.equal((await w.check("example.org")).headers.get("location"),
+	    first);
+	assert.equal(w.asked.length, 1);
+	w.now += 1;
+	assert.notEqual((await w.check("example.org")).headers.get("location"),
+	    first);
+	assert.equal(w.asked.length, 2);
+});
+
+test("a name's history, and its latest check", async () => {
+	const w = new World();
+	await w.check("example.org");
+	w.now += 3600e3;
+	w.audit = raw("broken");
+	await w.check("example.org");
+	assert.match(await (await w.get("/example.org")).text(),
+	    /does not validate/);
+	assert.match(await (await w.get("/example.org/20261230T160000Z"))
+	    .text(), /validates/);
+	const text = await (await w.get("/example.org/history")).text();
+	assert.match(text, /20261230T170000Z  .* does not validate\n20261230T160000Z  .* validates\n/);
+	const page = await (await w.get("/example.org/history", HTML)).text();
+	assert.equal(page.match(/<li>/g)!.length, 2);
+	const json: any = await (await w.get("/example.org/history",
+	    "application/json")).json();
+	assert.deepEqual(json.checks.map((c: any) => [c.time, c.validation,
+	    c.url]), [["2026-12-30T17:00:00.000Z", "bogus",
+	    `${SITE}/example.org/20261230T170000Z`],
+	    ["2026-12-30T16:00:00.000Z", "secure",
+	    `${SITE}/example.org/20261230T160000Z`]]);
+	assert.equal(json.older, null);
+});
+
+test("a long history comes in pages", async () => {
+	const w = new World();
+	const t = w.now / 1000;
+	const add = w.sqlite.prepare("INSERT INTO checks VALUES " +
+	    "('example.org', 'A', ?, 'secure', 'chain', 'x')");
+	for (let i = 0; i < limits.PAGE + 1; i++)
+		add.run(t - i);
+	const json = async (p: string): Promise<any> =>
+	    (await w.get(p, "application/json")).json();
+	const one = await json("/example.org/history");
+	assert.equal(one.checks.length, limits.PAGE);
+	const two = await json(one.older.slice(SITE.length));
+	assert.equal(two.checks.length, 1);
+	assert.equal(two.older, null);
+	assert.match(await (await w.get("/example.org/history", HTML)).text(),
+	    />Older</);
+	assert.match(await (await w.get("/example.org/history")).text(),
+	    /\nOlder: https/);
+});
+
+test("the root zone", async () => {
+	const w = new World();
+	assert.equal((await w.check(".")).headers.get("location"),
+	    "/@/20261230T160000Z");
+	assert.equal(w.asked[0].body.params.arguments.name, ".");
+	assert.equal((await w.get("/@")).status, 200);
+	assert.match(await (await w.get("/@/history", HTML)).text(),
+	    /The root zone/);
+});
+
+test("one address for each page", async () => {
+	const w = new World();
+	await w.check("example.org");
+	w.now += 3600e3;
+	for (const [from, to] of [
+		["/Example.ORG", "/example.org"],
+		["/example.org.", "/example.org"],
+		["/example.org/", "/example.org"],
+		["/example.org./history/", "/example.org/history"],
+		["/b%C3%BCcher.example", "/xn--bcher-kva.example"],
+	]) {
+		const r = await w.get(from);
+		assert.equal(r.status, 301, from);
+		assert.equal(r.headers.get("location"), to);
+	}
+	for (const p of ["/a..b", "/%", "/%2F%2Fevil.example", "/a%20b",
+	    "/example.org/x", "/example.org/history/x",
+	    "/example.org/history/20261230T170000Z/x",
+	    "/example.org/20261230T160000Z/x", "/example.org/20260231T000000Z",
+	    "/example.org/20261230T160000Z.png", "//evil.example"])
+		assert.equal((await w.get(p)).status, 404, p);
+});
+
+test("a name that has not been checked is offered a check", async () => {
+	const w = new World();
+	const r = await w.get("/example.org", HTML);
+	assert.equal(r.status, 404);
+	assert.match(await r.text(), /has not been checked here[^]*Check it now/);
+	assert.equal((await w.get("/example.org/history")).status, 404);
+	assert.equal((await w.get("/example.org/20261230T160000Z")).status, 404);
+	/* Looking never starts a check. */
+	assert.equal(w.asked.length, 0);
+});
+
+test("what cannot be asked for", async () => {
+	const w = new World();
+	const bad = await w.check("<script>alert(1)</script>", { accept: HTML });
+	assert.equal(bad.status, 400);
+	const page = await bad.text();
+	assert.doesNotMatch(page, /<script/);
+	assert.match(page, /value="&lt;script/);
+	assert.equal((await w.check("example.org",
+	    { origin: "https://evil.example" })).status, 403);
+	assert.equal((await w.check("example.org", { origin: "null" })).status,
+	    403);
+	assert.equal((await w.go("/", { method: "POST", body: "{}", headers: {
+	    "content-type": "application/json" } })).status, 415);
+	assert.equal((await w.check("a".repeat(limits.MAX_FORM))).status, 413);
+	assert.equal((await w.go("/", { method: "PUT" })).status, 405);
+	assert.equal((await w.go("/example.org", { method: "POST" })).status,
+	    405);
+	assert.equal(w.asked.length, 0);
+	assert.deepEqual(await (await w.check("192.0.2.1",
+	    { accept: "application/json" })).json(), { error: "That looks like " +
+	    "an address. This site checks names, such as example.org." });
+});
+
+test("the limits", async () => {
+	const w = new World();
+	const keys: string[] = [];
+	let ok = true;
+	w.env.CHECK_LIMITER = { limit: async ({ key }) => {
+		keys.push(key);
+		return { success: ok };
+	} };
+	const from = { "cf-connecting-ip": "2001:db8::1" };
+	assert.equal((await w.check("a.example", from)).status, 303);
+	assert.deepEqual(keys, [clientKey("2001:db8::1")]);
+	ok = false;
+	/* A stored result costs nobody anything. */
+	assert.equal((await w.check("a.example", from)).status, 303);
+	const no = await w.check("b.example", from);
+	assert.equal(no.status, 429);
+	assert.equal(no.headers.get("retry-after"), "60");
+	ok = true;
+
+	const count = (n: number, period: string) => w.sqlite.prepare(
+	    "INSERT OR REPLACE INTO counts VALUES (?, ?)").run(period, n);
+	count(limits.CHECKS_PER_HOUR - 1, "2026-12-30T16");
+	assert.equal((await w.check("c.example")).status, 303);
+	const hour = await w.check("d.example");
+	assert.equal(hour.status, 429);
+	assert.match(await hour.text(), /200 checks an hour/);
+	w.now += 3600e3;
+	assert.equal((await w.check("d.example")).status, 303);
+	assert.deepEqual(w.sqlite.prepare("SELECT period FROM counts " +
+	    "ORDER BY period").all().map((r) => r.period),
+	    ["2026-12-30", "2026-12-30T17"]);
+	count(limits.CHECKS_PER_DAY, "2026-12-30");
+	const day = await w.check("e.example");
+	assert.equal(day.status, 429);
+	assert.match(await day.text(), /2000 checks a day/);
+	w.now = Date.parse("2026-12-31T00:00:00Z");
+	assert.equal((await w.check("e.example")).status, 303);
+
+	w.env.LIMITER = { limit: async () => ({ success: false }) };
+	assert.equal((await w.get("/")).status, 429);
+
+	/* Without its counts the site makes no checks. */
+	delete w.env.LIMITER;
+	const asked = w.asked.length;
+	w.sqlite.exec("DROP TABLE counts");
+	assert.equal((await w.check("f.example")).status, 500);
+	assert.equal(w.asked.length, asked);
+});
+
+test("the limits are what wrangler.jsonc says", () => {
+	const c = JSON.parse(readFileSync(new URL("../wrangler.jsonc",
+	    import.meta.url), "utf8").replace(/^\s*\/\/.*$/gm, ""));
+	const of = (name: string) => c.ratelimits.find((r: any) =>
+	    r.name === name).simple;
+	assert.deepEqual(of("LIMITER"),
+	    { limit: limits.REQUESTS_PER_MINUTE, period: 60 });
+	assert.deepEqual(of("CHECK_LIMITER"),
+	    { limit: limits.CHECKS_PER_MINUTE, period: 60 });
+});
+
+test("when korimako does not help, nothing is kept", async () => {
+	const w = new World();
+	const cases: [() => Response, number, RegExp][] = [
+		[() => tool("audit rate limit exceeded: 6 a minute", true), 429,
+		    /busy: audit rate limit/],
+		[() => new Response("", { status: 429 }), 429, /too many/],
+		[() => tool("no such thing", true), 502, /refused: no such/],
+		[() => tool("{"), 502, /no answer that could be used/],
+		[() => tool("{}"), 502, /no answer that could be used/],
+		[() => new Response("<html>"), 502, /no answer/],
+		[() => new Response("null"), 502, /no answer/],
+		[() => new Response('{"result":{"content":[]}}'), 502, /no answer/],
+		[() => { throw new Error("secret detail"); }, 502, /no answer/],
+		/* A good one, but too long. */
+		[() => tool(" ".repeat(limits.MAX_AUDIT) + JSON.stringify({
+		    ...w.audit, query: { name: "example.org.", type: "A" } })),
+		    502, /no answer/],
+		/* An audit of some other name. */
+		[() => tool(JSON.stringify(w.audit)), 502, /no answer/],
+	];
+	for (const [korimako, status, words] of cases) {
+		w.korimako = korimako;
+		const r = await w.check("example.org");
+		assert.equal(r.status, status);
+		const said = await r.text();
+		assert.match(said, words);
+		assert.doesNotMatch(said, /secret/);
+	}
+	assert.equal(w.r2.size, 0);
+	assert.equal(w.asked.length, cases.length);
+	assert.equal((await w.get("/example.org")).status, 404);
+});
+
+test("a check goes on when the visitor leaves", async () => {
+	const w = new World();
+	const waited: Promise<unknown>[] = [];
+	const r = handleRequest(new Request(`${SITE}/`, { method: "POST",
+	    body: new URLSearchParams({ name: "example.org" }) }), w.env, w.now,
+	    (p) => waited.push(p));
+	await r;
+	assert.equal(waited.length, 1);
+	await waited[0];
+	assert.equal(w.r2.size, 1);
+});
+
+test("a stored audit that cannot be drawn", async () => {
+	const w = new World();
+	await w.check("example.org");
+	const gz = await new Response(new Blob(["{}"]).stream()
+	    .pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+	w.r2.set([...w.r2.keys()][0], new Uint8Array(gz));
+	const r = await w.get("/example.org");
+	assert.equal(r.status, 500);
+	assert.match(await r.text(), /can no longer be drawn/);
+	assert.equal((await w.get("/example.org", "application/json")).status,
+	    200);
+});
+
+test("what strangers' servers say cannot run or break out", async () => {
+	const w = new World();
+	const evil = `"><script>alert(1)</script>`;
+	/* A broken one, whose verdict names its zones. */
+	w.audit = raw("broken");
+	w.audit.zones[0].servers[0].name = evil;
+	for (const z of w.audit.zones)
+		z.zone = z.zone === "." ? "." : `${evil}.${z.zone}`;
+	w.audit.query.type = evil;
+	await w.check("example.org");
+	for (const p of ["/example.org", "/example.org/history"]) {
+		const r = await w.get(p, HTML);
+		const page = await r.text();
+		assert.match(page, /&lt;script/);
+		assert.doesNotMatch(page, /<script/);
+		const csp = r.headers.get("content-security-policy")!;
+		assert.match(csp, /default-src 'none'/);
+		assert.doesNotMatch(csp, /script-src/);
+		assert.equal(r.headers.get("x-content-type-options"), "nosniff");
+	}
+});
+
+test("the front page, for people, programs and robots", async () => {
+	const w = new World();
+	const page = await (await w.get("/", HTML)).text();
+	assert.match(page, /<form[^>]*method="post"/);
+	assert.match(page, /Every check is kept, and anyone can see it/);
+	const words = await (await w.get("/")).text();
+	assert.match(words, /5 checks a minute from one address, and 200 an hour/);
+	assert.match(words, /curl -L -d name=example\.org https:\/\/site\.example/);
+	assert.match(await (await w.get("/robots.txt")).text(), /Disallow: \//);
+	assert.equal((await w.get("/")).headers.get("x-robots-tag"), "all");
+	await w.check("example.org");
+	assert.equal((await w.get("/example.org")).headers.get("x-robots-tag"),
+	    "noindex");
+	const head = await w.go("/example.org", { method: "HEAD" });
+	assert.equal(head.status, 200);
+	assert.equal(await head.text(), "");
+});
+
+test("no page has a script, and public/ holds only what they use",
+    async () => {
+	const w = new World();
+	await w.check("example.org");
+	const pages = (await Promise.all(["/", "/example.org", "/other.example",
+	    "/example.org/history"].map(async (p) => (await w.get(p, HTML))
+	    .text()))).join("");
+	assert.doesNotMatch(pages, /<script|javascript:| on\w+=/i);
+	const files = readdirSync(new URL("../public", import.meta.url));
+	for (const f of files)
+		assert.ok(pages.includes(`/${f}`) || f === "Poppins-OFL.txt", f);
+	for (const m of pages.matchAll(/(?:src="|href="|url\()\/([\w-]+\.(?:svg|png|woff2))/g))
+		assert.ok(files.includes(m[1]), m[1]);
+	/* The example keeps the place that the page makes for it. */
+	const svg = readFileSync(new URL("../public/example.svg",
+	    import.meta.url), "utf8");
+	const size = /width="\d+" height="\d+"/.exec(svg)![0];
+	assert.ok(pages.includes(`src="/example.svg" ${size}`));
+});

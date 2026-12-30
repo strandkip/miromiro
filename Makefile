@@ -19,7 +19,7 @@
 # above applies to it too.
 #
 #
-# POSIX make. `make test` needs only Node.js 22.6 or later, no packages,
+# POSIX make. `make test` needs only Node.js 22.13 or later, no packages,
 # so that it runs on OpenBSD as well as Linux. `make typecheck` needs
 # `npm ci` first, which installs TypeScript.
 
@@ -53,6 +53,6 @@ expected:
 		$(RUN) tools/draw.ts -t $$f \
 		    >test/expected/$$(basename $$f .json).txt || exit 1; \
 	done
-	$(RUN) tools/draw.ts test/zones/broken.json >docs/example.svg
+	$(RUN) tools/draw.ts test/zones/broken.json >public/example.svg
 
 .PHONY: all test regress fuzz typecheck check expected

@@ -48,9 +48,6 @@ the shape of everything that is drawn, and refuses the rest;
 
 ## Still to be built
 
-In this order: the site (a form, the drawing, words and JSON at the same
-address, and limits, since one check can send some 300 queries to other
-people's servers); permanent links and a public history of each name,
-before the site is announced; comparing two dates; drawing the proofs of
-non-existence themselves, not only whether they hold (Joe, 30 December
-2026).
+In this order: opening the site at whybogus.org; comparing two dates;
+drawing the proofs of non-existence themselves, not only whether they hold
+(Joe, 30 December 2026). The site itself is decision 0004.
