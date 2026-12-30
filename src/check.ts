@@ -20,14 +20,15 @@
  */
 
 /*
- * One check: asking korimako to audit a name, and keeping what it says.
+ * One check: asking korimako to audit a type at a name, and keeping what it says.
  */
 
 import { type Audit, AuditError, readAudit } from "./audit.ts";
 import { chain } from "./chain.ts";
 import { CHECK_MS, CHECKS_PER_DAY, CHECKS_PER_HOUR, FRESH_MS, MAX_AUDIT }
     from "./limits.ts";
-import { type Check, readCapped, type Store, TYPE } from "./store.ts";
+import { isType } from "./names.ts";
+import { type Check, readCapped, type Store } from "./store.ts";
 
 /* korimako, by a service binding. */
 export interface Auditor {
@@ -52,8 +53,8 @@ const BROKEN = "The part of this site that asks the DNS gave no answer " +
  * set that header on a service binding; on a request from outside,
  * Cloudflare sets it, whatever the client sent.
  */
-async function audit(name: string, client: string | null, korimako: Auditor):
-    Promise<string> {
+async function audit(name: string, type: string, client: string | null,
+    korimako: Auditor): Promise<string> {
 	const headers: Record<string, string> = {
 		"content-type": "application/json",
 		accept: "application/json, text/event-stream",
@@ -70,7 +71,7 @@ async function audit(name: string, client: string | null, korimako: Auditor):
 			body: JSON.stringify({ jsonrpc: "2.0", id: 1,
 			    method: "tools/call", params: { name: "dns_audit",
 			    arguments: { name: name === "." ? name : `${name}.`,
-			    type: TYPE, format: "json", evidence: true } } }),
+			    type, format: "json", evidence: true } } }),
 			signal: AbortSignal.timeout(CHECK_MS),
 		}));
 		/* An audit is a string in JSON, which escapes its quotes. */
@@ -90,6 +91,8 @@ async function audit(name: string, client: string | null, korimako: Auditor):
 		if (/limit/.test(text))
 			throw new CheckError(429, "The checker is busy: " +
 			    `${text}.`);
+		if (/^unknown type|cannot be audited$/.test(text))
+			throw new CheckError(400, `There is nothing to check: ${text}.`);
 		throw new CheckError(502, `The checker refused: ${text}.`);
 	}
 	if (new TextEncoder().encode(text).length > MAX_AUDIT)
@@ -108,13 +111,13 @@ function read(text: string): Audit {
 }
 
 /*
- * Checks a name, unless that has just been done. allowed says whether
+ * Checks a type at a name, unless that has just been done. allowed says whether
  * this visitor may have another check.
  */
-export async function check(name: string, client: string | null, now: number,
-    store: Store, korimako: Auditor, allowed: () => Promise<boolean>):
-    Promise<Check> {
-	const [last] = await store.history(name, 1);
+export async function check(name: string, asked: string,
+    client: string | null, now: number, store: Store, korimako: Auditor,
+    allowed: () => Promise<boolean>): Promise<Check> {
+	const [last] = await store.history(name, asked, 1);
 	if (last !== undefined && now - last.time * 1000 < FRESH_MS)
 		return last;
 	if (!await allowed())
@@ -129,12 +132,16 @@ export async function check(name: string, client: string | null, now: number,
 		throw new CheckError(429, `This site makes ${CHECKS_PER_DAY} ` +
 		    "checks a day for everybody together, and has made them. " +
 		    "Try again after midnight UTC.");
-	const text = await audit(name, client, korimako);
+	const text = await audit(name, asked, client, korimako);
 	const a = read(text);
 	if (a.name.toLowerCase().replace(/(.)\.$/, "$1") !== name)
 		throw new CheckError(502, BROKEN);
+	/* korimako says HTTPS when it is asked for TYPE65. */
+	const type = a.type;
+	if (type !== asked && !(/^TYPE\d+$/.test(asked) && isType(type)))
+		throw new CheckError(502, BROKEN);
 	const c = chain(a);
-	const done = { name, time: Math.floor(a.time / 1000), state: a.state,
+	const done = { name, type, time: Math.floor(a.time / 1000), state: a.state,
 	    look: c.look, title: c.title };
 	await store.keep(done, text);
 	return done;

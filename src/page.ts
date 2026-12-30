@@ -27,7 +27,7 @@
 import { type Chain, dateTime, zoneName } from "./chain.ts";
 import { draw, esc } from "./draw.ts";
 import { CHECKS_PER_HOUR, CHECKS_PER_MINUTE } from "./limits.ts";
-import { pathOf, stamp } from "./names.ts";
+import { pathOf, PLAIN, stamp } from "./names.ts";
 import type { Check } from "./store.ts";
 
 const SITE = "whybogus.org";
@@ -57,10 +57,11 @@ a { color: var(--link); }
 .home { font: 700 1.35rem Poppins, sans-serif; color: var(--text);
   text-decoration: none; }
 form { display: flex; gap: .5rem; margin: 0; }
-.ask { flex: 0 1 26rem; }
+.ask { flex: 0 1 32rem; min-width: 0; }
 input { flex: 1 1 auto; min-width: 0; font: inherit; padding: .5rem .7rem;
   color: var(--text); background: var(--field);
   border: 1px solid var(--muted); border-radius: 8px; }
+input[name=type] { flex: 0 0 8rem; width: 8rem; }
 button { font: inherit; font-weight: 700; padding: .5rem 1rem; border: 0;
   border-radius: 8px; color: #fff; background: #0b6e69; cursor: pointer; }
 button.plain { padding: 0; font-weight: 400; color: var(--link);
@@ -90,6 +91,7 @@ footer { margin-top: 2.5rem; padding-top: .8rem;
 footer p { max-width: none; }
 footer img { flex: none; }
 @media (max-width: 40rem) { .ask { flex: 1 1 100%; }
+  input[name=type] { flex-basis: 7.5rem; }
   h1 { font-size: 1.5rem; } .front { margin-top: 1.5rem; } }`;
 
 /* Never by colour alone: the marks differ, and the words say it. */
@@ -97,20 +99,44 @@ const MARKS: Record<string, string> = { chain: "\u2713", fault: "\u2717" };
 const mark = (look: string) => `<span class="mark ${esc(look)}" ` +
     `aria-hidden="true">${MARKS[look] ?? "\u2013"}</span>`;
 
-function ask(name: string, focus = false): string {
+/*
+ * Some types to choose from. Any other can be typed; an empty field means
+ * the plain one, or a browser would offer only what begins with it.
+ */
+const TYPES = ["A", "AAAA", "CAA", "CDNSKEY", "CDS", "CNAME", "DNSKEY", "DS",
+    "HTTPS", "MX", "NS", "PTR", "SOA", "SRV", "SSHFP", "SVCB", "TLSA", "TXT"];
+
+const shown = (type: string) => type === PLAIN ? "" : type;
+
+function ask(name: string, type: string, focus = false): string {
 	return `<form class="ask" method="post" action="/">` +
 	    `<input name="name" value="${esc(name)}" required ` +
 	    `aria-label="A name to check" placeholder="example.org" ` +
 	    `autocapitalize="none" autocorrect="off" autocomplete="off" ` +
 	    `spellcheck="false" inputmode="url"${focus ? " autofocus" : ""}>` +
+	    `<input name="type" value="${esc(shown(type))}" list="types" ` +
+	    `aria-label="A type of record" placeholder="${PLAIN}" ` +
+	    `autocapitalize="characters" autocorrect="off" ` +
+	    `autocomplete="off" spellcheck="false">` +
+	    `<datalist id="types">${TYPES.map((t) =>
+	    `<option value="${t}">`).join("")}</datalist>` +
 	    `<button>Check</button></form>`;
 }
 
-/* A button that checks a name that is already known. */
-const again = (name: string, words: string, cls = "") =>
+/* A button that checks a name and type that are already known. */
+const again = (name: string, type: string, words: string, cls = "") =>
     `<form method="post" action="/"><input type="hidden" name="name" ` +
-    `value="${esc(name)}"><button${cls === "" ? "" : ` class="${cls}"`}>` +
+    `value="${esc(name)}"><input type="hidden" name="type" ` +
+    `value="${esc(type)}"><button${cls === "" ? "" : ` class="${cls}"`}>` +
     `${esc(words)}</button></form>`;
+
+/* The other types that have been checked at a name. */
+function others(name: string, type: string, types: string[]): string {
+	const more = types.filter((t) => t !== type);
+	return more.length === 0 ? "" : `
+<p class="quiet">Also checked: ${more.map((t) => `<a href="` +
+	    `${pathOf(name, t)}">${esc(t)}</a>`).join(", ")}</p>`;
+}
 
 const FOOTER = `<footer><img src="/strandkip.svg" width="60" height="55" ` +
     `alt="Strandkip"><p class="quiet">The DNS is asked by <a href=` +
@@ -118,7 +144,8 @@ const FOOTER = `<footer><img src="/strandkip.svg" width="60" height="55" ` +
     `</a>, written mostly with an AI model. <a href="${PROBLEMS}">Problems ` +
     `and ideas</a> are welcome.</p></footer>`;
 
-function html(title: string, main: string, name: string | null): string {
+function html(title: string, main: string, name: string | null,
+    type = PLAIN): string {
 	return `<!DOCTYPE html>
 <html lang="en-GB">
 <head>
@@ -132,7 +159,7 @@ function html(title: string, main: string, name: string | null): string {
 </head>
 <body>
 <header class="top"><a class="home" href="/">${SITE}</a>${name === null ?
-    "" : ask(name)}</header>
+    "" : ask(name, type)}</header>
 <main>
 ${main}
 </main>
@@ -146,7 +173,7 @@ export function frontHtml(): string {
 	return html(`${SITE}: why does DNSSEC say bogus?`, `<div class="front">
 <h1>Why bogus?</h1>
 <p>${ABOUT}</p>
-${ask("", true)}
+${ask("", PLAIN, true)}
 <p class="quiet">A check takes a few seconds. ${KEPT}</p>
 </div>
 <p class="quiet">An example, which is broken on purpose:</p>
@@ -164,14 +191,17 @@ ${ABOUT}
 To check a name:
 
   curl -L -d name=example.org https://${host}/
+  curl -L -d name=example.org -d type=MX https://${host}/
 
 That answers in words. The same addresses give JSON to a program that asks
 for it (Accept: application/json), and HTML to a browser.
 
-  /NAME                          the latest check of a name
+  /NAME                          the latest check of a name, for ${PLAIN}
   /NAME/history                  all of them
   /NAME/20261230T155512Z         one of them, for good
   /NAME/20261230T155512Z.txt     and in words, or .json, or .svg
+  /NAME/MX                       the same for another type of record,
+  /NAME/MX/history               and so on
 
 The root zone's name is written @. The JSON is the audit as korimako's
 dns_audit gave it.
@@ -187,42 +217,44 @@ ${PROBLEMS}
 `;
 }
 
-export function resultHtml(name: string, time: number, c: Chain): string {
-	const at = `${pathOf(name)}/${stamp(time)}`;
+export function resultHtml(name: string, type: string, time: number,
+    c: Chain): string {
+	const at = `${pathOf(name, type)}/${stamp(time)}`;
 	return html(`${c.title} \u2013 ${SITE}`, `<h1>${mark(c.look)} ` +
 	    `${esc(c.title)}</h1>
 <p>${esc(c.detail)}</p>
 <div class="acts quiet"><span>Checked <a href="${at}">` +
 	    `${esc(dateTime(time * 1000))}</a></span>
-${again(name, "Check again", "plain")}
-<a href="${pathOf(name)}/history">History</a>
+${again(name, type, "Check again", "plain")}
+<a href="${pathOf(name, type)}/history">History</a>
 <a href="${at}.txt">In words</a>
 <a href="${at}.svg">Drawing</a>
 <a href="${at}.json">JSON</a></div>
 <div class="drawing" tabindex="0" role="region" ` +
-	    `aria-label="The chain of trust">${draw(c, false)}</div>`, name);
+	    `aria-label="The chain of trust">${draw(c, false)}</div>`, name,
+	    type);
 }
 
-export function historyHtml(name: string, checks: Check[],
-    older: boolean): string {
+export function historyHtml(name: string, type: string, checks: Check[],
+    older: boolean, types: string[]): string {
 	const last = checks[checks.length - 1];
-	return html(`${name}: every check \u2013 ${SITE}`, `<h1>` +
-	    `${esc(name === "." ? "The root zone" : name)}</h1>
-<p>Every check that has been made here, newest first. Times are in UTC.</p>
-${again(name, "Check now")}
+	return html(`${name} ${type}: every check \u2013 ${SITE}`, `<h1>` +
+	    `${esc(name === "." ? "The root zone" : name)}, ${esc(type)}</h1>
+<p>Every check that has been made here, newest first. Times are in UTC.</p>${others(name, type, types)}
+${again(name, type, "Check now")}
 <ol class="checks">
-${checks.map((c) => `<li><a href="${pathOf(name)}/${stamp(c.time)}">` +
+${checks.map((c) => `<li><a href="${pathOf(name, type)}/${stamp(c.time)}">` +
     `${esc(dateTime(c.time * 1000))}</a> <span>${mark(c.look)} ` +
     `${esc(c.title)}</span></li>`).join("\n")}
 </ol>${older ? `
-<p><a href="${pathOf(name)}/history/${stamp(last.time)}">Older</a></p>` :
-    ""}`, name);
+<p><a href="${pathOf(name, type)}/history/${stamp(last.time)}">Older</a>` +
+    `</p>` : ""}`, name, type);
 }
 
-export function historyText(name: string, checks: Check[], older: boolean,
-    host: string): string {
-	const at = `https://${host}${pathOf(name)}`;
-	return `${zoneName(name)}: every check, newest first\n\n` +
+export function historyText(name: string, type: string, checks: Check[],
+    older: boolean, host: string): string {
+	const at = `https://${host}${pathOf(name, type)}`;
+	return `${zoneName(name)}, ${type}: every check, newest first\n\n` +
 	    checks.map((c) => `${stamp(c.time)}  ${c.title}\n`).join("") +
 	    `\nEach is at ${at}/TIME\n` + (older ?
 	    `Older: ${at}/history/${stamp(checks[checks.length - 1].time)}\n` :
@@ -230,9 +262,11 @@ export function historyText(name: string, checks: Check[], older: boolean,
 }
 
 /* Anything that is not a result: what went wrong, or what to do next. */
-export function noteHtml(heading: string, words: string, name = "",
-    offer = false): string {
+export function noteHtml(heading: string, words: string, about: {
+    name?: string; type?: string; types?: string[]; offer?: boolean }):
+    string {
+	const { name = "", type = PLAIN, types = [], offer = false } = about;
 	return html(`${heading} \u2013 ${SITE}`, `<h1>${esc(heading)}</h1>
-<p>${esc(words)}</p>${offer ? `
-${again(name, "Check it now")}` : ""}`, name);
+<p>${esc(words)}</p>${others(name, type, types)}${offer ? `
+${again(name, type, "Check it now")}` : ""}`, name, type);
 }

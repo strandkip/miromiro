@@ -60,9 +60,11 @@ export class World {
 	/* What korimako was asked, and what it answers with. */
 	readonly asked: { body: Raw; client: string | null }[] = [];
 	audit: Raw = raw("secure");
-	korimako: (name: string) => Response | Promise<Response> = (name) => {
+	korimako: (name: string, type: string) => Response |
+	    Promise<Response> = (name, type) => {
 		const a = structuredClone(this.audit);
 		a.query.name = name;
+		a.query.type = type;
 		a.vantage.started = new Date(this.now).toISOString();
 		return tool(JSON.stringify(a));
 	};
@@ -95,7 +97,8 @@ export class World {
 				const body = await req.json() as Raw;
 				this.asked.push({ body,
 				    client: req.headers.get("cf-connecting-ip") });
-				return await this.korimako(body.params.arguments.name);
+				const { name, type } = body.params.arguments;
+				return await this.korimako(name, type);
 			} },
 		};
 	}
@@ -109,10 +112,11 @@ export class World {
 		return this.go(path, { headers: { accept } });
 	}
 
-	check(name: string, headers: Record<string, string> = {}):
-	    Promise<Response> {
+	check(name: string, headers: Record<string, string> = {},
+	    type?: string): Promise<Response> {
 		return this.go("/", { method: "POST", headers,
-		    body: new URLSearchParams({ name }) });
+		    body: new URLSearchParams({ name,
+		    ...(type === undefined ? {} : { type }) }) });
 	}
 }
 

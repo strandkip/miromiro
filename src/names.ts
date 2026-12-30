@@ -75,9 +75,38 @@ function ascii(s: string): string {
 	throw new NameError("That cannot be made into a name in the DNS.");
 }
 
-/* A name's place in an address, and back. */
-export function pathOf(name: string): string {
-	return name === "." ? "/@" : `/${name}`;
+/* The type asked for when none is said, which an address leaves out. */
+export const PLAIN = "A";
+
+/*
+ * A type as it is written: a mnemonic, or TYPE65 for one without. Which
+ * there are is korimako's to say. None can be taken for a time, which
+ * begins with a digit, or for "history", which is in lower case.
+ */
+const TYPE = /^[A-Z][A-Z0-9-]{0,15}$/;
+
+export function isType(s: string): boolean {
+	return TYPE.test(s);
+}
+
+/* The type in what someone typed, or a NameError. */
+export function readType(typed: string): string {
+	const s = typed.trim().toUpperCase();
+	if (s === "")
+		return PLAIN;
+	if (!isType(s))
+		throw new NameError("That is not a type of record. Types are " +
+		    "written like MX, or TYPE65 for one without a name.");
+	if (/^(RRSIG|TYPE0*46)$/.test(s))
+		throw new NameError("An RRSIG is a signature, and nothing signs " +
+		    "it. Check the type that it covers.");
+	return s;
+}
+
+/* The place of a name, or of one type at it, in an address; and back. */
+export function pathOf(name: string, type = PLAIN): string {
+	return (name === "." ? "/@" : `/${name}`) +
+	    (type === PLAIN ? "" : `/${type}`);
 }
 
 export function fromPath(part: string): string {

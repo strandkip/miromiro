@@ -21,8 +21,8 @@
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fromPath, NameError, pathOf, readName, readStamp, stamp } from
-    "../src/names.ts";
+import { fromPath, NameError, pathOf, readName, readStamp, readType, stamp }
+    from "../src/names.ts";
 
 test("names as people type them", () => {
 	for (const [typed, name] of [
@@ -71,10 +71,23 @@ test("names and times in addresses", () => {
 	for (const n of [".", "example.org"])
 		assert.equal(fromPath(pathOf(n).slice(1)), n);
 	assert.equal(pathOf("."), "/@");
+	assert.equal(pathOf(".", "A"), "/@");
+	assert.equal(pathOf(".", "NS"), "/@/NS");
 	const t = Date.parse("2026-12-30T15:55:12Z") / 1000;
 	assert.equal(stamp(t), "20261230T155512Z");
 	assert.equal(readStamp("20261230T155512Z"), t);
 	for (const s of ["20260231T000000Z", "20261230T245512Z", "2026", "",
 	    "20261230T155512", "20261230T155512Zx", "00000000T000000Z"])
 		assert.equal(readStamp(s), null, s);
+});
+
+test("types as people type them", () => {
+	for (const [typed, type] of [["", "A"], [" aaaa ", "AAAA"],
+	    ["nsap-ptr", "NSAP-PTR"], ["Type65", "TYPE65"]])
+		assert.equal(readType(typed), type);
+	/* Nothing that could be a time, or more than one part of a path. */
+	for (const typed of ["20261230T155512Z", "1", "-A", "A/B", "A.B", "A B"])
+		assert.throws(() => readType(typed), NameError);
+	for (const typed of ["rrsig", "TYPE46", "type046"])
+		assert.throws(() => readType(typed), /nothing signs it/);
 });

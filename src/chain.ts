@@ -555,7 +555,8 @@ class RowMaker {
 			    [`${e.validation} for validation`] : [])];
 			if (e.use === null)
 				this.row.cautions.push(`${it} (${e.name}), which IANA's ` +
-				    `registry does not give for ${use}.`);
+				    `registry does not give for ${use}` +
+				    `${no.length > 0 ? `: ${and(no)}` : ""}.`);
 			else if (no.length > 0)
 				this.row.cautions.push(`${it} (${e.name}): ${and(no)}, ` +
 				    `says IANA's registry.`);
@@ -644,6 +645,14 @@ class RowMaker {
 		}
 		const first = body(records[0]);
 		const own = first.split(" ")[0];
+		if (own === "DNSKEY") {
+			/* The keys are in the row already. */
+			this.setItem(records.length === 1 ? "The DNSKEY record" :
+			    `${records.length} DNSKEY records`, "",
+			    this.z.sigs.filter((s) => s.type === own &&
+			    same(s.owner, name)));
+			return;
+		}
 		this.setItem(own === "SOA" ? `SOA, serial ${first.split(" ")[3]}` :
 		    first, "", this.z.sigs.filter((s) => s.type === own &&
 		    same(s.owner, name)));
