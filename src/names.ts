@@ -38,6 +38,8 @@ export function readName(typed: string): string {
 	const web = /^https?:\/\/(?:[^/?#@]*@)?([^/?#:]+)/i.exec(s);
 	if (web !== null)
 		s = web[1];
+	/* A host and its port. An IPv6 address has more colons. */
+	s = s.replace(/^([^:]+):\d{1,5}$/, "$1");
 	if (s === "")
 		throw new NameError("Type a name to check, such as example.org.");
 	if (s === ".")

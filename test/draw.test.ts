@@ -111,3 +111,11 @@ test("wrap breaks at dots, but not at escaped ones", () => {
 	assert.equal(many.length, 3);
 	assert.ok(many.every((l) => measure(l, 17) <= 165));
 });
+
+test("without its heading, nothing is cut off at the top", () => {
+	const svg = draw(drawn(raw("secure")), false);
+	const ys = [...svg.matchAll(/<text x="[\d.]+" y="(-?[\d.]+)"/g)]
+	    .map((m) => Number(m[1]));
+	assert.ok(Math.min(...ys) >= 13 && Math.min(...ys) < 40);
+	assert.doesNotMatch(svg, /class="t"/);
+});

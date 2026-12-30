@@ -48,8 +48,9 @@ const BROKEN = "The part of this site that asks the DNS gave no answer " +
 
 /*
  * korimako's audit, as JSON. It counts its callers by address, so it is
- * told the visitor's, or it would count all of them as one. Only a
- * service binding can set that header: from outside, Cloudflare does.
+ * told the visitor's, or it would count all of them as one. A Worker can
+ * set that header on a service binding; on a request from outside,
+ * Cloudflare sets it, whatever the client sent.
  */
 async function audit(name: string, client: string | null, korimako: Auditor):
     Promise<string> {
