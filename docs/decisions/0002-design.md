@@ -44,7 +44,7 @@ The software and its repository are miromiro. The site is whybogus.org.
 - A zone signed with a post-quantum algorithm below zones that are not is
   told that the chain is no stronger for it, once, at the highest such
   zone. That is every such zone today.
-- An algorithm that nobody here can check, such as 19, is said to be so,
+- An algorithm that korimako cannot check, such as 23, is said to be so,
   and that resolvers which cannot check it either take the zone as
   unsigned.
 - A DS that no validator can use leaves the zone unsigned (RFC 4035

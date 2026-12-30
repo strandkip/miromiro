@@ -33,6 +33,10 @@ import type { Check } from "./store.ts";
 const SITE = "whybogus.org";
 const SOURCE = "https://github.com/strandkip/miromiro";
 const KORIMAKO = "https://github.com/strandkip/korimako";
+/* korimako's algorithm 19, and Verisign's terms for it. */
+const MTL = "https://datatracker.ietf.org/doc/" +
+    "draft-kaizer-dnsop-ml-dsa-mtl-dnssec/";
+const MTL_TERMS = "https://datatracker.ietf.org/ipr/7392/";
 const PROBLEMS = `${SOURCE}#problems-and-suggestions`;
 const ABOUT = "Type a name, and see its DNSSEC chain of trust, from the " +
     "root zone down, and where it breaks.";
@@ -142,7 +146,9 @@ const FOOTER = `<footer><img src="/strandkip.svg" width="60" height="55" ` +
     `alt="Strandkip"><p class="quiet">The DNS is asked by <a href=` +
     `"${KORIMAKO}">korimako</a> and drawn by <a href="${SOURCE}">miromiro` +
     `</a>, written mostly with an AI model. <a href="${PROBLEMS}">Problems ` +
-    `and ideas</a> are welcome.</p></footer>`;
+    `and ideas</a> are welcome. <a href="${MTL}">MTL</a> (algorithm 19) is ` +
+    `implemented under the free licence in <a href="${MTL_TERMS}">Verisign's ` +
+    `published terms</a>.</p></footer>`;
 
 function html(title: string, main: string, name: string | null,
     type = PLAIN): string {
@@ -214,6 +220,9 @@ Source, licence (ISC) and the AI-assistance disclosure:
 ${SOURCE}
 Problems and ideas:
 ${PROBLEMS}
+MTL (algorithm 19) is implemented under the free licence in Verisign's
+published terms:
+${MTL_TERMS}
 `;
 }
 

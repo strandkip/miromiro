@@ -444,8 +444,10 @@ test("the front page, for people, programs and robots", async () => {
 	const page = await (await w.get("/", HTML)).text();
 	assert.match(page, /<form[^>]*method="post"/);
 	assert.match(page, /Every check is kept, and anyone can see it/);
+	assert.match(page, /ietf\.org\/ipr\/7392\/">Verisign's published terms</);
 	const words = await (await w.get("/")).text();
 	assert.match(words, /5 checks a minute from one address, and 200 an hour/);
+	assert.match(words, /datatracker\.ietf\.org\/ipr\/7392\//);
 	assert.match(words, /curl -L -d name=example\.org https:\/\/site\.example/);
 	assert.match(await (await w.get("/robots.txt")).text(), /Disallow: \//);
 	assert.equal((await w.get("/")).headers.get("x-robots-tag"), "all");
@@ -464,6 +466,7 @@ test("no page has a script, and public/ holds only what they use",
 	const pages = (await Promise.all(["/", "/example.org", "/other.example",
 	    "/example.org/history"].map(async (p) => (await w.get(p, HTML))
 	    .text()))).join("");
+	assert.equal(pages.split('/ipr/7392/">').length, 5);
 	assert.doesNotMatch(pages, /<script|javascript:| on\w+=/i);
 	const files = readdirSync(new URL("../public", import.meta.url));
 	for (const f of files)
