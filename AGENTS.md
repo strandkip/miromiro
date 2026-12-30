@@ -1,0 +1,75 @@
+# miromiro: context for agents
+
+Read the [Strandkip conventions](https://github.com/strandkip/conventions)
+first. This file covers what is specific to miromiro. The design is in
+[docs/decisions/0002-design.md](docs/decisions/0002-design.md); read it
+before changing behaviour.
+
+## What it is for
+
+Drawing the DNSSEC chain of trust for a name, and where it breaks, for
+whybogus.org. The maintainer works on DNS for a living: get the DNSSEC
+exactly right, and the words for it too.
+
+**Never open DNSViz's source**, or copy its artwork or wording
+([decision 0003](docs/decisions/0003-clean-room.md)).
+
+## Layout
+
+- `src/audit.ts`: reading korimako's `dns_audit` JSON, strictly.
+- `src/chain.ts`: an audit as rows, boxes and links, and the sentence
+  that says what is wrong. Everything that needs to know DNSSEC is here.
+- `src/draw.ts`: that as SVG. `src/text.ts`: that in words.
+- `tools/audit.ts`: fetches an audit from the public korimako and keeps
+  the parts that are drawn. `tools/draw.ts`: draws a stored one.
+- `tools/check-licence`: copied from strandkip/conventions.
+- `test/zones`: audits of real zones, and `test/expected` what they
+  come to in words. `docs/example.svg` is the drawing of `broken`, which
+  the README shows and a test compares.
+- `test/helpers.ts`: reading those, and changing copies.
+  `test/xml.ts`: whether a drawing is well-formed.
+
+## Rules learnt so far
+
+- An audit is hostile input: names, records and even korimako's messages
+  repeat what strangers' servers said. Read it only through
+  `readAudit()`, which throws only `AuditError`, and put every string in
+  a drawing through `esc()`. The fuzzer holds both to that.
+- Never cut a key tag short: it is what people look for. Text is measured
+  with Helvetica's own widths, and a guess at them once turned 38696
+  into "3…6". What does not fit keeps its beginning and end, and the
+  whole of it goes in a `<title>`.
+- Look at a drawing before saying that it is right. The tests know
+  whether words fit and tags match, not whether it can be read.
+- Do not say more than was checked. korimako checks no signatures in a
+  zone that has no DS, so such a zone's keys are "not checked", not "not
+  signing".
+- An unsigned zone, NSEC, a spare key and two keys with one tag are not
+  faults.
+- `test/expected` and `docs/example.svg` are what people will see. `make
+  expected` writes them again: read the difference before keeping it.
+- The stored audits are of real zones as they were on 30 December 2026.
+  When a test needs a fault that none has, change a copy in the test, as
+  `disagreeing()` does; never edit the file.
+- If an audit is wrong, mend korimako, not the drawing of it.
+- The tests run under plain Node.js with type stripping: erasable
+  TypeScript only (no enums, namespaces or parameter properties), and
+  imports name the `.ts` file.
+- No runtime dependencies. Development dependencies are pinned exactly.
+
+## Build and test
+
+    make test      # Node.js 22.6 or later, nothing else
+    npm ci && make check
+
+When adding tests, break the code on purpose and check that they notice.
+
+## Review
+
+`.github/workflows/review.yml` has Lumo review each pull request once,
+when it is opened or marked ready, as strandkip/conventions decision
+0011 describes. Check each finding against the code and answer it by
+number before changing anything; add the label `review` to ask again.
+Once every finding is answered, add the label `answered`: Lumo then
+checks the answers against the code, once, and labels the pull
+request `consensus` or `no-consensus` (decision 0012).

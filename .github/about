@@ -1,0 +1,12 @@
+# What this repository is and where it stands, for its GitHub
+# description and topics and for https://github.com/strandkip. Keep it
+# true: change it in the same pull request as the work that changes it.
+# The keys are described in tools/profile in strandkip/conventions.
+rank: 78
+description: Draws the DNSSEC chain of trust for a name, from the root zone down, and shows where it breaks.
+state: new
+note: it draws stored audits; the site, whybogus.org, is still to be built
+agents: Draws the DNSSEC chain of trust for a name as SVG or text, from
+agents: an audit by korimako's `dns_audit`: each zone, its keys and
+agents: signatures, and where the chain breaks. There is no service to
+agents: call yet: to check a name, use korimako.

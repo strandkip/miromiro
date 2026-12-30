@@ -1,0 +1,311 @@
+/*
+ * Copyright (c) 2026 Joe Abley
+ *
+ * Permission to use, copy, modify, and distribute this software for any
+ * purpose with or without fee is hereby granted, provided that the above
+ * copyright notice and this permission notice appear in all copies.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+ * WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+ * MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ * ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+ * WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ * ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+ * OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+ *
+ * Where any part of this software is not protected by copyright, the
+ * author claims no rights in it, and anyone may use, copy, modify and
+ * distribute it for any purpose without restriction. The disclaimer
+ * above applies to it too.
+ */
+
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { test } from "node:test";
+import { MAX_LINES, date, keyTag } from "../src/chain.ts";
+import type { Row } from "../src/chain.ts";
+import { text } from "../src/text.ts";
+import { NAMES, box, drawn, last, lastRow, raw } from "./helpers.ts";
+import type { Raw } from "./helpers.ts";
+
+/*
+ * What each stored audit comes to, in words. Read the change before
+ * writing it: tools/draw.ts -t test/zones/NAME.json
+ */
+for (const name of NAMES)
+	test(`the words for ${name}`, () => {
+		const f = new URL(`expected/${name}.txt`, import.meta.url);
+		assert.ok(existsSync(f), `no test/expected/${name}.txt`);
+		assert.equal(text(drawn(raw(name))), readFileSync(f, "utf8"));
+	});
+
+/* The links in a row, as "from label > to label: look". */
+function links(r: Row): string[] {
+	return r.links.map((l) => `${l.from.label} > ${l.to.label}: ${l.look}`)
+	    .sort();
+}
+
+test("a healthy chain is unbroken from top to bottom", () => {
+	const c = drawn(raw("secure"));
+	assert.equal(c.look, "chain");
+	for (const r of c.rows)
+		assert.ok(r.links.length >= 3 &&
+		    r.links.every((l) => l.look === "chain"), r.name);
+	assert.deepEqual(c.descents.map((d) => d?.look), ["chain", "chain"]);
+});
+
+test("the chain stops at the missing key", () => {
+	const c = drawn(raw("broken"));
+	assert.deepEqual(links(lastRow(c)), [
+	    "32784 > A 96.99.227.255: cut",
+	    "50719 > 32784: fault",
+	    "DS 42069 > 42069: fault"]);
+	assert.ok(box(lastRow(c), 1, "42069").absent);
+	assert.equal(c.descents[1]?.look, "chain");
+	assert.match(c.detail, /^org\. holds a DS for key 42069, and /);
+});
+
+test("nothing vouches for an unsigned zone, and that is no fault", () => {
+	const c = drawn(raw("unsigned"));
+	assert.equal(c.descents[1], null);
+	assert.equal(c.look, "idle");
+	assert.ok(!c.rows.some((r) => r.links.some((l) => l.look ===
+	    "fault")));
+	assert.match(c.detail, /That is not a fault/);
+});
+
+test("a key that does both jobs has one box across both columns", () => {
+	const r = lastRow(drawn(raw("onekey")));
+	const keys = r.boxes.filter((b) => b.column === 1 || b.column === 2);
+	assert.equal(keys.length, 1);
+	assert.ok(keys[0].wide);
+	assert.deepEqual(links(r), ["11261 > A 34.111.90.63: chain",
+	    "DS 11261 > 11261: chain"]);
+});
+
+test("in a roll-over the DS and key not in use are idle, unlinked", () => {
+	const r = lastRow(drawn(raw("rollover")));
+	assert.equal(box(r, 0, "DS 1253").look, "idle");
+	assert.equal(box(r, 1, "1253").look, "idle");
+	assert.ok(!links(r).some((l) => l.includes("1253")));
+	assert.equal(box(r, 0, "DS 60960").line, 0);
+});
+
+/* Three of at.'s addresses made to give no key 8460. */
+function disagreeing(): Raw {
+	const a = raw("rollover");
+	const qs = a.queries.filter((q: Raw) => q.zone === "at." &&
+	    q.qtype === "DNSKEY");
+	const r = structuredClone(a.responses[qs[0].response]);
+	r.answer = r.answer.filter((x: string) => keyTag(x) !== 8460);
+	a.responses.other = r;
+	for (const q of qs.slice(0, 3))
+		q.response = "other";
+	return a;
+}
+
+test("addresses that disagree about the keys are told apart", () => {
+	const r = lastRow(drawn(disagreeing()));
+	assert.deepEqual(r.groups.map((g) => [g.kind, g.text]), [
+	    ["same", "11 addresses give 4 keys"],
+	    ["other", "3 addresses give 3 keys"]]);
+	assert.equal(box(r, 2, "8460").note, "at 11 of 14 addresses");
+	assert.equal(box(r, 2, "43220").note, "");
+});
+
+test("the order of the keys is no disagreement", () => {
+	const a = raw("rollover");
+	const qs = a.queries.filter((q: Raw) => q.zone === "at." &&
+	    q.qtype === "DNSKEY");
+	const r = structuredClone(a.responses[qs[0].response]);
+	r.answer.reverse();
+	a.responses.other = r;
+	qs[0].response = "other";
+	assert.deepEqual(lastRow(drawn(a)).groups.map((g) => g.text),
+	    ["14 addresses agree"]);
+});
+
+test("two keys with one tag are remarked on, not faulted", () => {
+	const a = raw("rollover");
+	last(a).dnskey.push({ ...last(a).dnskey[0] });
+	const c = drawn(a);
+	assert.equal(c.look, "chain");
+	assert.deepEqual(lastRow(c).remarks, [`2 keys share the tag ` +
+	    `${last(a).dnskey[0].key_tag}, which is allowed, but confuses ` +
+	    `some software.`]);
+});
+
+/* sidn.nl., with the signatures over one type changed. */
+function spoilt(type: string, result: string, state: string): Raw {
+	const a = raw("secure");
+	for (const s of last(a).signatures)
+		if (s.type === type) {
+			s.result = result;
+			s.inception = "2026-06-01T00:00:00Z";
+			s.expiration = "2026-07-01T00:00:00Z";
+		}
+	last(a).validation = state;
+	a.summary.validation = "bogus";
+	return a;
+}
+
+test("an expired signature over the keys is a fault of the key", () => {
+	const c = drawn(spoilt("DNSKEY", "expired", "bogus"));
+	const r = lastRow(c);
+	const k = box(r, 1, "62949");
+	assert.equal(k.look, "fault");
+	assert.equal(k.sub, "signature expired 1 July");
+	assert.ok(links(r).includes("62949 > 30794: fault"));
+	assert.ok(!r.links.some((l) => l.look === "chain" &&
+	    l.from !== r.boxes[0]));
+	assert.match(c.detail, /^Key 62949 is the one that nl\. vouches for, but its signature over the keys of sidn\.nl\. expired on 1 July 2026\./);
+});
+
+test("a signature that does not verify says so", () => {
+	const c = drawn(spoilt("DNSKEY", "invalid", "bogus"));
+	assert.match(c.detail, /sidn\.nl\. does not verify\./);
+	assert.equal(box(lastRow(c), 1, "62949").sub,
+	    "signature does not verify");
+});
+
+test("a bad signature over the answer alone breaks the last link", () => {
+	const c = drawn(spoilt("CNAME", "expired", "secure"));
+	const r = lastRow(c);
+	assert.deepEqual(r.links.map((l) => l.look), ["chain", "chain",
+	    "fault"]);
+	assert.equal(r.boxes[r.boxes.length - 1].look, "fault");
+	assert.match(c.detail, /^The keys of sidn\.nl\. are sound, but the signature over www\.sidn\.nl\. CNAME by key 30794 expired on 1 July 2026\./);
+});
+
+test("a zone with a DS and no keys", () => {
+	const a = spoilt("DNSKEY", "expired", "bogus");
+	last(a).dnskey = [];
+	last(a).signatures = [];
+	const c = drawn(a);
+	assert.match(c.detail,
+	    /holds a DS for key 62949, and sidn\.nl\. publishes no keys at all/);
+	assert.ok(box(lastRow(c), 1, "62949").absent);
+	assert.equal(lastRow(c).boxes.at(-1)?.look, "fault");
+});
+
+test("the key that is vouched for does not sign the keys", () => {
+	const a = spoilt("DNSKEY", "expired", "bogus");
+	last(a).signatures = last(a).signatures.filter((s: Raw) => s.type !==
+	    "DNSKEY");
+	const c = drawn(a);
+	assert.equal(box(lastRow(c), 1, "62949").sub, "does not sign the keys");
+	assert.match(c.detail, /but it does not sign the keys of sidn\.nl\./);
+});
+
+test("a DS whose signature has failed", () => {
+	const a = spoilt("none", "expired", "bogus");
+	const s = a.zones[1].signatures.find((x: Raw) => x.type === "DS");
+	s.result = "expired";
+	s.expiration = "2026-12-01T00:00:00Z";
+	const c = drawn(a);
+	assert.equal(c.descents[1]?.look, "fault");
+	assert.equal(c.rows[1].links.at(-1)?.look, "fault");
+	const ds = box(lastRow(c), 0, "DS 62949");
+	assert.deepEqual([ds.look, ds.sub], ["fault",
+	    "signature expired 1 December"]);
+});
+
+test("below a break, sound links are cut off, not unbroken", () => {
+	const a = raw("wrecked");
+	const c = drawn(a);
+	assert.ok(!lastRow(c).links.some((l) => l.look === "chain"));
+	const b = drawn(raw("broken"));
+	assert.equal(box(lastRow(b), 2, "32784").look, "cut");
+});
+
+test("nothing below a broken zone is vouched for", () => {
+	const a = raw("secure");
+	a.zones[1].validation = "bogus";
+	last(a).validation = "bogus";
+	a.summary.validation = "bogus";
+	const c = drawn(a);
+	assert.equal(box(c.rows[1], 0, "DS 17153").look, "chain");
+	assert.equal(box(c.rows[2], 0, "DS 62949").look, "cut");
+	assert.equal(c.descents[1]?.look, "cut");
+	assert.ok(!c.rows[2].boxes.some((b) => b.look === "chain"));
+});
+
+test("a proof that does not hold proves nothing", () => {
+	const a = raw("unsigned");
+	for (const p of a.proofs)
+		p.result = "fails";
+	const b = drawn(a).rows[1].boxes.at(-1);
+	assert.deepEqual([b?.sub, b?.look], ["not proved", "idle"]);
+});
+
+test("the title leaves off the last dot, unless that is the name", () => {
+	const a = raw("secure");
+	a.query.name = ".";
+	assert.equal(drawn(a).title, ". A validates");
+	a.query.name = "a\\.";
+	assert.equal(drawn(a).title, "a\\. A validates");
+});
+
+test("a revoked key is in no one's way", () => {
+	const a = raw("rollover");
+	last(a).dnskey.find((k: Raw) => k.key_tag === 1253).flags |= 0x80;
+	const b = box(lastRow(drawn(a)), 1, "1253");
+	assert.deepEqual([b.sub, b.look], ["revoked", "idle"]);
+});
+
+test("more keys than there is room for are counted", () => {
+	const a = raw("rollover");
+	const k = last(a).dnskey.find((x: Raw) => x.key_tag === 8460);
+	const s = last(a).signatures.find((x: Raw) => x.key_tag === 43220);
+	for (let i = 0; i < 20; i++) {
+		last(a).dnskey.push({ ...k, key_tag: 100 + i });
+		last(a).signatures.push({ ...s, key_tag: 100 + i });
+	}
+	const r = lastRow(drawn(a));
+	assert.equal(r.boxes.filter((b) => b.column === 2).length, MAX_LINES);
+	assert.deepEqual(r.remarks, ["16 more are not drawn."]);
+	assert.ok(r.links.every((l) => r.boxes.includes(l.from) &&
+	    r.boxes.includes(l.to)));
+});
+
+test("time left is told only when it is short", () => {
+	const note = (left: number) => {
+		const a = raw("secure");
+		const now = Date.parse(a.vantage.started);
+		for (const s of last(a).signatures) {
+			s.inception = new Date(now - 20 * 86400e3).toISOString();
+			s.expiration = new Date(now + left).toISOString();
+		}
+		return box(lastRow(drawn(a)), 1, "62949").note;
+	};
+	assert.equal(note(4 * 86400e3), "");
+	assert.equal(note(3.5 * 86400e3), "3 days left");
+	assert.equal(note(9.5 * 3600e3), "9 hours left");
+	assert.equal(note(1.5 * 3600e3), "1 hour left");
+	assert.equal(note(60e3), "expires within the hour");
+});
+
+test("a date has its year only when it is another year", () => {
+	const t = Date.UTC(2026, 6, 2, 23, 59);
+	assert.equal(date(t, Date.UTC(2026, 11, 30)), "2 July");
+	assert.equal(date(t, Date.UTC(2027, 0, 1)), "2 July 2026");
+});
+
+test("key tags agree with korimako's", () => {
+	for (const name of NAMES) {
+		const a = raw(name);
+		for (const z of a.zones) {
+			const q = a.queries.find((x: Raw) => x.zone === z.zone &&
+			    x.qtype === "DNSKEY");
+			if (q === undefined)
+				continue;
+			const got = a.responses[q.response].answer.map(keyTag)
+			    .filter((t: number | null) => t !== null);
+			const want = z.dnskey.map((k: Raw) => k.key_tag);
+			assert.deepEqual(got.sort(), want.sort(),
+			    `${name} ${z.zone}`);
+		}
+	}
+	assert.equal(keyTag("a. 1 IN DNSKEY 257 3 13 !!!"), null);
+	assert.equal(keyTag("a. 1 IN A 192.0.2.1"), null);
+});

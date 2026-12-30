@@ -1,0 +1,21 @@
+at SOA validates
+Every link holds, from IANA's trust anchor to the answer.
+Checked 30 December 2026, 16:30 UTC.
+
+root zone: secure (22 addresses agree; 4 did not answer)
+  vouched for by: Trust anchor, 38696, from IANA [ok]
+  vouched for by: Trust anchor, 20326, from IANA [not in use]
+  key-signing key: 38696 (RSA/SHA-256), signs the keys [ok]
+  key-signing key: 20326 (RSA/SHA-256), published, not signing [not in use]
+  zone-signing key: 8763 (RSA/SHA-256), signs the zone [ok]
+  zone-signing key: 51676 (RSA/SHA-256), published, not signing [not in use]
+  signed: DS for at., names keys 1253 and 60960 [ok]
+
+at.: secure (14 addresses agree)
+  vouched for by: DS 60960, in the root zone [ok]
+  vouched for by: DS 1253, in the root zone [not in use]
+  key-signing key: 60960 (P-256), signs the keys [ok]
+  key-signing key: 1253 (P-256), published, not signing [not in use]
+  zone-signing key: 43220 (P-256), signs the zone [ok]
+  zone-signing key: 8460 (P-256), published, not signing [not in use]
+  signed: SOA, serial 1798646402, signature good [ok]

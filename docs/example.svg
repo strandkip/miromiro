@@ -1,0 +1,199 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1264" height="840" viewBox="0 0 1264 840" role="img" aria-labelledby="title desc">
+<title id="title">dnssec-failed.org A does not validate</title>
+<desc id="desc">org. holds a DS for key 42069, and dnssec-failed.org. publishes no such key. Validating resolvers will refuse the answer.</desc>
+<style>text{font-family:Helvetica,Arial,sans-serif;fill:#23272b}
+.t{font-size:21px;font-weight:700}
+.s{font-size:13px;fill:#5b636b}
+.k{font-size:17px;font-weight:700}
+.k.fault,.s.fault{fill:#b3261e}
+.s.chain{fill:#0b6e69}
+.note{font-size:12px;fill:#8a5a00}
+.row{fill:#fff;stroke:#d9d6cc}
+.box{stroke-width:2}
+.box.chain{fill:#e4f3f1;stroke:#0b6e69}
+.box.fault{fill:#fdecea;stroke:#b3261e}
+.box.cut{fill:#fff;stroke:#5b636b}
+.box.idle{fill:#fff;stroke:#a9afb5;stroke-width:1.5}
+.box.absent{stroke-dasharray:6 5}
+.link{fill:none}
+.link.chain{stroke:#0b6e69;stroke-width:5}
+.link.cut{stroke:#8a9198;stroke-width:3}
+.link.fault{stroke:#b3261e;stroke-width:4;stroke-dasharray:3 7;stroke-linecap:round}
+.cross{fill:#b3261e}
+.crossed{stroke:#fff;stroke-width:3}
+.same{fill:#0b6e69}
+.other{fill:#b06f00}
+.silent{fill:#fff;stroke:#b3261e;stroke-width:1.5}
+.unreachable{fill:#fff;stroke:#8a9198;stroke-width:1.5}</style>
+<rect width="100%" height="100%" fill="#fbfaf6"/>
+<text x="24" y="38" class="t">dnssec-failed.org A does not validate</text>
+<text x="24" y="62" class="s">org. holds a DS for key 42069, and dnssec-failed.org. publishes no such key. Validating resolvers will refuse the answer.</text>
+<text x="205" y="100" class="s">Vouched for by</text>
+<text x="418" y="100" class="s">Key-signing keys</text>
+<text x="697" y="100" class="s">Zone-signing keys</text>
+<text x="976" y="100" class="s">What is signed</text>
+<rect x="16" y="112" width="1232" height="188" rx="8" class="row"/>
+<rect x="16" y="344" width="1232" height="188" rx="8" class="row"/>
+<rect x="16" y="576" width="1232" height="188" rx="8" class="row"/>
+<path d="M1104 158V322H290V364" class="link chain"/>
+<path d="M1104 390V554H290V596" class="link chain"/>
+<text x="32" y="146" class="k">root zone</text>
+<text x="32" y="168" class="s chain">secure</text>
+<circle cx="37" cy="190" r="4.5" class="same"/>
+<circle cx="51" cy="190" r="4.5" class="same"/>
+<circle cx="65" cy="190" r="4.5" class="same"/>
+<circle cx="79" cy="190" r="4.5" class="same"/>
+<circle cx="93" cy="190" r="4.5" class="same"/>
+<text x="32" y="210" class="s">5 addresses sampled</text>
+<path d="M375 158L418 158" class="link chain"/>
+<path d="M654 158L697 158" class="link chain"/>
+<path d="M933 158L976 158" class="link chain"/>
+<g>
+<rect x="205" y="132" width="170" height="52" rx="8" class="box chain"/>
+<text x="217" y="154" class="k">Trust anchor</text>
+<text x="217" y="173" class="s">38696, from IANA</text>
+</g>
+<g>
+<rect x="205" y="216" width="170" height="52" rx="8" class="box idle"/>
+<text x="217" y="238" class="k">Trust anchor</text>
+<text x="217" y="257" class="s">20326, from IANA</text>
+</g>
+<g>
+<rect x="418" y="132" width="236" height="52" rx="8" class="box chain"/>
+<text x="430" y="154" class="k">38696</text>
+<text x="642" y="153" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="430" y="173" class="s">signs the keys</text>
+</g>
+<g>
+<rect x="418" y="216" width="236" height="52" rx="8" class="box idle"/>
+<text x="430" y="238" class="k">20326</text>
+<text x="642" y="237" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="430" y="257" class="s">published, not signing</text>
+</g>
+<g>
+<rect x="697" y="132" width="236" height="52" rx="8" class="box chain"/>
+<text x="709" y="154" class="k">8763</text>
+<text x="921" y="153" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="709" y="173" class="s">signs the zone</text>
+</g>
+<g>
+<rect x="697" y="216" width="236" height="52" rx="8" class="box idle"/>
+<text x="709" y="238" class="k">51676</text>
+<text x="921" y="237" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="709" y="257" class="s">published, not signing</text>
+</g>
+<g>
+<rect x="976" y="132" width="256" height="52" rx="8" class="box chain"/>
+<text x="988" y="154" class="k">DS for org.</text>
+<text x="988" y="173" class="s">names key 725</text>
+</g>
+<text x="32" y="378" class="k">org.</text>
+<text x="32" y="400" class="s chain">secure</text>
+<circle cx="37" cy="422" r="4.5" class="same"/>
+<circle cx="51" cy="422" r="4.5" class="same"/>
+<circle cx="65" cy="422" r="4.5" class="same"/>
+<circle cx="79" cy="422" r="4.5" class="same"/>
+<circle cx="93" cy="422" r="4.5" class="same"/>
+<circle cx="107" cy="422" r="4.5" class="same"/>
+<circle cx="121" cy="422" r="4.5" class="same"/>
+<circle cx="135" cy="422" r="4.5" class="same"/>
+<circle cx="149" cy="422" r="4.5" class="same"/>
+<circle cx="163" cy="422" r="4.5" class="same"/>
+<circle cx="37" cy="436" r="4.5" class="same"/>
+<circle cx="51" cy="436" r="4.5" class="same"/>
+<text x="32" y="456" class="s">12 addresses agree</text>
+<path d="M375 390L418 390" class="link chain"/>
+<path d="M654 390L697 390" class="link chain"/>
+<path d="M933 390L976 390" class="link chain"/>
+<g>
+<rect x="205" y="364" width="170" height="52" rx="8" class="box chain"/>
+<text x="217" y="386" class="k">DS 725</text>
+<text x="217" y="405" class="s">in the root zone</text>
+</g>
+<g>
+<rect x="418" y="364" width="236" height="52" rx="8" class="box chain"/>
+<text x="430" y="386" class="k">725</text>
+<text x="642" y="385" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="430" y="405" class="s">signs the keys</text>
+</g>
+<g>
+<rect x="697" y="364" width="236" height="52" rx="8" class="box chain"/>
+<text x="709" y="386" class="k">11859</text>
+<text x="921" y="385" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="709" y="405" class="s">signs the zone</text>
+</g>
+<g>
+<rect x="697" y="448" width="236" height="52" rx="8" class="box idle"/>
+<text x="709" y="470" class="k">25488</text>
+<text x="921" y="469" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="709" y="489" class="s">published, not signing</text>
+</g>
+<g>
+<rect x="418" y="448" width="236" height="52" rx="8" class="box idle"/>
+<text x="430" y="470" class="k">26974</text>
+<text x="642" y="469" class="s" text-anchor="end">RSA/SHA-256</text>
+<text x="430" y="489" class="s">published, no DS</text>
+</g>
+<g>
+<rect x="976" y="364" width="256" height="52" rx="8" class="box chain"/>
+<text x="988" y="386" class="k">DS for dnssec-failed.org.</text>
+<text x="988" y="405" class="s">names key 42069</text>
+</g>
+<text x="32" y="610" class="k fault">dnssec-failed.org.</text>
+<text x="32" y="632" class="s fault">bogus</text>
+<circle cx="37" cy="654" r="4.5" class="same"/>
+<circle cx="51" cy="654" r="4.5" class="same"/>
+<circle cx="65" cy="654" r="4.5" class="same"/>
+<circle cx="79" cy="654" r="4.5" class="same"/>
+<circle cx="93" cy="654" r="4.5" class="same"/>
+<circle cx="107" cy="654" r="4.5" class="same"/>
+<circle cx="121" cy="654" r="4.5" class="same"/>
+<circle cx="135" cy="654" r="4.5" class="same"/>
+<circle cx="149" cy="654" r="4.5" class="same"/>
+<circle cx="163" cy="654" r="4.5" class="same"/>
+<text x="32" y="674" class="s">10 addresses agree</text>
+<path d="M933 622L976 622" class="link cut"/>
+<path d="M375 622L418 622" class="link fault"/>
+<path d="M654 706L697 622" class="link fault"/>
+<circle cx="396.5" cy="622" r="13" class="cross"/>
+<path d="M391.5 617l10 10m0 -10l-10 10" class="crossed"/>
+<circle cx="675.5" cy="664" r="13" class="cross"/>
+<path d="M670.5 659l10 10m0 -10l-10 10" class="crossed"/>
+<g>
+<rect x="205" y="596" width="170" height="52" rx="8" class="box chain"/>
+<text x="217" y="618" class="k">DS 42069</text>
+<text x="217" y="637" class="s">in org.</text>
+</g>
+<g>
+<rect x="418" y="596" width="236" height="52" rx="8" class="box fault absent"/>
+<text x="430" y="618" class="k fault">42069</text>
+<text x="430" y="637" class="s fault">not in the zone</text>
+</g>
+<g>
+<rect x="697" y="596" width="236" height="52" rx="8" class="box cut"/>
+<text x="709" y="618" class="k">32784</text>
+<text x="921" y="617" class="s" text-anchor="end">P-256</text>
+<text x="709" y="637" class="s">signs the zone and keys</text>
+<text x="709" y="663" class="note">9 hours left</text>
+</g>
+<g>
+<rect x="418" y="680" width="236" height="52" rx="8" class="box fault"/>
+<text x="430" y="702" class="k fault">50719</text>
+<text x="642" y="701" class="s" text-anchor="end">P-256</text>
+<text x="430" y="721" class="s fault">signature expired 2 July</text>
+</g>
+<g>
+<rect x="976" y="596" width="256" height="52" rx="8" class="box cut"/>
+<text x="988" y="618" class="k">A 96.99.227.255</text>
+<text x="988" y="637" class="s">signature good</text>
+</g>
+<path d="M24 812h40" class="link chain"/>
+<text x="74" y="817" class="s">unbroken from the trust anchor</text>
+<path d="M279.749 812h40" class="link cut"/>
+<text x="329.749" y="817" class="s">good, but cut off from it</text>
+<path d="M490.713 812h40" class="link fault"/>
+<text x="540.713" y="817" class="s">broken link</text>
+<rect x="631.568" y="800" width="40" height="24" rx="8" class="box idle"/>
+<text x="681.568" y="817" class="s">published, not in use</text>
+<text x="1248" y="817" class="s" text-anchor="end">30 December 2026, 16:30 UTC</text>
+</svg>
