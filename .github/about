@@ -4,9 +4,10 @@
 # The keys are described in tools/profile in strandkip/conventions.
 rank: 78
 description: Draws the DNSSEC chain of trust for a name, from the root zone down, and shows where it breaks.
-state: new
-note: the site, whybogus.org, is written and not open yet
-agents: Draws the DNSSEC chain of trust for a name as SVG or text, from
-agents: an audit by korimako's `dns_audit`: each zone, its keys and
-agents: signatures, and where the chain breaks. There is no service to
-agents: call yet: to check a name, use korimako.
+state: live
+homepage: https://whybogus.org
+agents: Draws the DNSSEC chain of trust for a name, and says where it
+agents: breaks. To check one, `curl -L -d name=example.org
+agents: https://whybogus.org/`, which answers in words, or in JSON with
+agents: `Accept: application/json`. Every check is kept and public. To
+agents: ask the DNS anything else, use korimako.

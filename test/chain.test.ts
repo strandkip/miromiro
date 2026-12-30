@@ -23,7 +23,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MAX_LINES, date, keyTag } from "../src/chain.ts";
-import type { Row } from "../src/chain.ts";
+import type { Chain, Row } from "../src/chain.ts";
 import { text } from "../src/text.ts";
 import { NAMES, box, drawn, last, lastRow, raw } from "./helpers.ts";
 import type { Raw } from "./helpers.ts";
@@ -236,6 +236,31 @@ test("a proof that does not hold proves nothing", () => {
 		p.result = "fails";
 	const b = drawn(a).rows[1].boxes.at(-1);
 	assert.deepEqual([b?.sub, b?.look], ["not proved", "idle"]);
+});
+
+test("a zone that korimako could not judge is not blamed", () => {
+	/* As alg18.dnstest.dev was, on 30 December 2026. */
+	const a = raw("onekey"), z = last(a);
+	a.summary.validation = z.validation = "indeterminate";
+	for (const s of z.signatures)
+		s.result = "unsupported";
+	const c = drawn(a);
+	assert.equal(c.look, "idle");
+	assert.match(c.title, /could not be checked$/);
+	const key = (x: Chain) => lastRow(x).boxes.find((b) => b.wide);
+	assert.equal(key(c)?.sub, "signature not checked");
+	assert.ok(!lastRow(c).links.some((l) => l.look === "fault"));
+	/* Until 31 December 2026 korimako listed no signatures for one. */
+	z.signatures = [];
+	const old = lastRow(drawn(a)).boxes.filter((b) => b.label === "11261");
+	assert.deepEqual(old.map((b) => b.sub), ["published, not checked"]);
+});
+
+test("ML-DSA-44 is called by its name", () => {
+	const a = raw("onekey"), text = JSON.stringify(a);
+	const c = drawn(JSON.parse(text.replaceAll('"algorithm":13',
+	    '"algorithm":18').replace(/(DNSKEY \d+ 3) 13 /g, "$1 18 ")));
+	assert.ok(lastRow(c).boxes.some((b) => b.aside === "ML-DSA-44"));
 });
 
 test("the title leaves off the last dot, unless that is the name", () => {

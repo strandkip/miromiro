@@ -48,6 +48,6 @@ the shape of everything that is drawn, and refuses the rest;
 
 ## Still to be built
 
-In this order: opening the site at whybogus.org; comparing two dates;
-drawing the proofs of non-existence themselves, not only whether they hold
-(Joe, 30 December 2026). The site itself is decision 0004.
+In this order: comparing two dates; drawing the proofs of non-existence
+themselves, not only whether they hold (Joe, 30 December 2026). The site
+itself is decision 0004.

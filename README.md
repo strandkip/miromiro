@@ -2,8 +2,7 @@
 
 Draws the DNSSEC chain of trust for a name, from the root zone down, and
 says in a sentence where it breaks, if it does. It is the software for
-whybogus.org, where you type a name and see it drawn. The site is written,
-and not open yet.
+https://whybogus.org, where you type a name and see it drawn.
 
 ![The chain of trust for dnssec-failed.org: unbroken through the root zone and org., and broken at the DS for key 42069, which the zone does not publish](public/example.svg)
 
