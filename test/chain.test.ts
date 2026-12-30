@@ -24,6 +24,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { MAX_LINES, date, keyTag } from "../src/chain.ts";
 import type { Chain, Row } from "../src/chain.ts";
+import { draw } from "../src/draw.ts";
 import { text } from "../src/text.ts";
 import { NAMES, box, drawn, last, lastRow, raw } from "./helpers.ts";
 import type { Raw } from "./helpers.ts";
@@ -375,7 +376,8 @@ test("what no validator can use is the digest type, if it is that", () => {
 	/* Audits from before the registry's levels were in them. */
 	delete a.policy.algorithms;
 	delete a.policy.digests;
-	assert.match(drawn(a).detail, /can use \(.*algorithm 2/);
+	assert.match(drawn(a).detail,
+	    /can use \(algorithm 2 and ECDSAP256SHA256\)\./);
 });
 
 test("the title leaves off the last dot, unless that is the name", () => {
@@ -453,4 +455,35 @@ test("key tags agree with korimako's", () => {
 	for (const s of ["x 3 13", "257x 3 13", "65536 3 13", "257 256 13",
 	    "257 3 -1", "257 3 256"])
 		assert.equal(keyTag(`a. 1 IN DNSKEY ${s} AAAA`), null, s);
+});
+
+/* An audit that asked for a zone's own keys. */
+function forKeys(name: string) {
+	const a = raw(name), z = last(a);
+	a.query = { name: z.zone, type: "DNSKEY" };
+	return a;
+}
+
+test("the keys as the answer are signed by the key-signing key", () => {
+	const a = forKeys("secure");
+	const n = last(a).dnskey.length;
+	const c = drawn(a), r = lastRow(c);
+	const item = box(r, 3, `${n} DNSKEY records`);
+	assert.equal(item.look, "chain");
+	assert.equal(item.sub, "signature good");
+	const from = r.links.filter((l) => l.to === item).map((l) => l.from);
+	assert.ok(from.length > 0);
+	assert.ok(from.every((b) => b.column === 1));
+	/* Its line goes over the zone-signing keys, not through them. */
+	const line = /<path d="M654 (\d+)H675\.5V(\d+)H954\.5V\d+H976" class="link chain"/
+	    .exec(draw(c));
+	assert.ok(line !== null && Number(line[2]) < Number(line[1]) - 26);
+});
+
+test("a level against validation is said of what is not for signing", () => {
+	const a = raw("onekey");
+	a.policy.algorithms = { "13": { name: "ODD", signing: null,
+	    validation: "MUST NOT" } };
+	assert.match(lastRow(drawn(a)).cautions.join(),
+	    /\(ODD\), which IANA's registry does not give for signing zones: MUST NOT for validation\./);
 });

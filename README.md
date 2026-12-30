@@ -40,26 +40,28 @@ with its findings. miromiro draws that, and asks the DNS nothing itself.
 
 ## The site
 
-Type a name, and the site checks it and gives the result an address of its
-own, which stays. Every check is kept, and anyone can see a name's
+Type a name, and a type of record if it is not A, and the site checks it and
+gives the result an address of its own, which stays. Every check is kept, and anyone can see a name's
 history. Nothing is kept about who asked.
 
 | Address | What is there |
 |---|---|
-| `/NAME` | The latest check of a name; the root zone is `@` |
+| `/NAME` | The latest check of a name, for A; the root zone is `@` |
 | `/NAME/history` | Every check of it, newest first |
 | `/NAME/20261230T155512Z` | One check, for good |
-| the same, with `.txt`, `.svg` or `.json` | In words, the drawing alone, or korimako's audit |
+| `/NAME/MX`, `/NAME/MX/history` and so on | The same for another type |
+| a dated one, with `.txt`, `.svg` or `.json` | In words, the drawing alone, or korimako's audit |
 
 A browser gets a page, and other programs get words, or JSON if they ask
 for it:
 
     curl -L -d name=example.org https://whybogus.org/
+    curl -L -d name=example.org -d type=MX https://whybogus.org/
 
 One check can send some 300 queries to other people's name servers, so it
 takes a button to start one, and there are limits: 5 checks a minute from
-one address, and 200 an hour and 2,000 a day in all. A name that was
-checked in the last minute is not checked again.
+one address, and 200 an hour and 2,000 a day in all. A name and type
+checked in the last minute are not checked again.
 
 How it is deployed is in [docs/setup.md](docs/setup.md).
 

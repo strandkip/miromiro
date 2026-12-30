@@ -30,20 +30,15 @@ import { stamp } from "./names.ts";
 
 export interface Check {
 	name: string;
+	type: string;
 	time: number;		/* seconds since the epoch */
 	state: string;
 	look: string;
 	title: string;
 }
 
-/*
- * The one type asked for so far. It is in the keys, so that others can
- * be added.
- */
-export const TYPE = "A";
-
-const key = (name: string, time: number) =>
-    `audits/${name}/${TYPE}/${stamp(time)}.json.gz`;
+const key = (name: string, type: string, time: number) =>
+    `audits/${name}/${type}/${stamp(time)}.json.gz`;
 
 /* All of a body, or null if it is longer than max. */
 export async function readCapped(body: ReadableStream<Uint8Array> | null,
@@ -79,31 +74,43 @@ export class Store {
 	async keep(c: Check, audit: string): Promise<void> {
 		const gz = await new Response(new Blob([audit]).stream()
 		    .pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
-		await this.r2.put(key(c.name, c.time), gz);
+		await this.r2.put(key(c.name, c.type, c.time), gz);
 		await this.db.prepare("INSERT OR REPLACE INTO checks " +
 		    "(name, type, time, state, look, title) " +
 		    "VALUES (?, ?, ?, ?, ?, ?)")
-		    .bind(c.name, TYPE, c.time, c.state, c.look, c.title).run();
+		    .bind(c.name, c.type, c.time, c.state, c.look, c.title).run();
 	}
 
 	/* An audit as it was given, or null. */
-	async audit(name: string, time: number): Promise<string | null> {
-		const o = await this.r2.get(key(name, time));
+	async audit(name: string, type: string, time: number):
+	    Promise<string | null> {
+		const o = await this.r2.get(key(name, type, time));
 		if (o === null)
 			return null;
 		return await readCapped(o.body.pipeThrough(
 		    new DecompressionStream("gzip")), MAX_AUDIT);
 	}
 
-	/* A name's checks, newest first, from before a time if one is given. */
-	async history(name: string, most: number, before?: number):
-	    Promise<Check[]> {
-		const r = await this.db.prepare("SELECT name, time, state, look, " +
-		    "title FROM checks WHERE name = ? AND type = ? AND time < ? " +
+	/*
+	 * The checks of one type at a name, newest first, from before a time if
+	 * one is given.
+	 */
+	async history(name: string, type: string, most: number,
+	    before?: number): Promise<Check[]> {
+		const r = await this.db.prepare("SELECT name, type, time, state, " +
+		    "look, title FROM checks WHERE name = ? AND type = ? AND time < ? " +
 		    "ORDER BY time DESC LIMIT ?")
-		    .bind(name, TYPE, before ?? Number.MAX_SAFE_INTEGER, most)
+		    .bind(name, type, before ?? Number.MAX_SAFE_INTEGER, most)
 		    .all<Check>();
 		return r.results;
+	}
+
+	/* The types that have been checked at a name. */
+	async types(name: string): Promise<string[]> {
+		const r = await this.db.prepare("SELECT DISTINCT type FROM checks " +
+		    "WHERE name = ? ORDER BY type").bind(name)
+		    .all<{ type: string }>();
+		return r.results.map((x) => x.type);
 	}
 
 	/*

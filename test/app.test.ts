@@ -125,6 +125,78 @@ test("a name's history, and its latest check", async () => {
 	assert.equal(json.older, null);
 });
 
+test("each type has checks and addresses of its own", async () => {
+	const w = new World();
+	await w.check("example.org");
+	const r = await w.check("example.org", {}, " mx ");
+	assert.equal(w.asked[1].body.params.arguments.type, "MX");
+	const at = "/example.org/MX/20261230T160000Z";
+	assert.equal(r.headers.get("location"), at);
+	assert.ok(w.r2.has("audits/example.org/MX/20261230T160000Z.json.gz"));
+	for (const p of ["/example.org/MX", at, `${at}.txt`])
+		assert.match(await (await w.get(p)).text(), /^example\.org MX /);
+	for (const p of ["/example.org", "/example.org/20261230T160000Z"])
+		assert.match(await (await w.get(p)).text(), /^example\.org A /);
+	const page = await (await w.get("/example.org/MX", HTML)).text();
+	for (const s of [`href="${at}.svg"`, `href="/example.org/MX/history"`,
+	    `<input type="hidden" name="type" value="MX">`,
+	    `<input name="type" value="MX"`])
+		assert.ok(page.includes(s), s);
+	/* The plain type is left out, so that the list offers them all. */
+	assert.match(await (await w.get("/example.org", HTML)).text(),
+	    /<input name="type" value=""/);
+
+	const json: any = await (await w.get("/example.org/MX/history",
+	    "application/json")).json();
+	assert.equal(json.type, "MX");
+	assert.deepEqual(json.checks.map((c: any) => c.url), [SITE + at]);
+	const all = await (await w.get("/example.org/MX/history", HTML)).text();
+	assert.match(all, /<h1>example\.org, MX<\/h1>/);
+	assert.match(all, /Also checked: <a href="\/example\.org">A<\/a><\/p>/);
+	assert.equal(all.match(/<li>/g)!.length, 1);
+	assert.match(await (await w.get("/example.org/TXT", HTML)).text(),
+	    /for TXT\.<\/p>\s*<p[^>]*>Also checked: .*>A<.*>MX<[^]*value="TXT"/);
+	/* A moment later, neither is checked again. */
+	await w.check("example.org", {}, "MX");
+	await w.check("example.org", {}, "A");
+	assert.equal(w.asked.length, 2);
+});
+
+test("a type by its number is kept by its name", async () => {
+	const w = new World();
+	const given = w.korimako;
+	w.korimako = (name, type) => given(name, type === "TYPE65" ? "HTTPS" :
+	    type);
+	assert.equal((await w.check("example.org", {}, "type65")).headers
+	    .get("location"), "/example.org/HTTPS/20261230T160000Z");
+	assert.equal((await w.check("example.org", {}, "TYPE999")).headers
+	    .get("location"), "/example.org/TYPE999/20261230T160000Z");
+	/* Any other type than the one asked for is not an answer. */
+	for (const [asked, got] of [["MX", "TXT"], ["TYPE1", "../x"]]) {
+		w.korimako = (name) => given(name, got);
+		assert.equal((await w.check("example.org", {}, asked)).status,
+		    502);
+	}
+	assert.equal(w.r2.size, 2);
+});
+
+test("a type that cannot be checked", async () => {
+	const w = new World();
+	for (const t of ["<b>", "65", "M X", "A".repeat(17), "\u00c9"]) {
+		const r = await w.check("example.org", {}, t);
+		assert.equal(r.status, 400, t);
+		assert.match(await r.text(), /not a type of record/);
+	}
+	assert.equal(w.asked.length, 0);
+	for (const why of ["unknown type FOO", "ANY cannot be audited"]) {
+		w.korimako = () => tool(why, true);
+		const r = await w.check("example.org", {}, "FOO");
+		assert.equal(r.status, 400);
+		assert.match(await r.text(), new RegExp(`nothing to check: ${why}`));
+	}
+	assert.equal(w.r2.size, 0);
+});
+
 test("a long history comes in pages", async () => {
 	const w = new World();
 	const t = w.now / 1000;
@@ -165,13 +237,21 @@ test("one address for each page", async () => {
 		["/example.org/", "/example.org"],
 		["/example.org./history/", "/example.org/history"],
 		["/b%C3%BCcher.example", "/xn--bcher-kva.example"],
+		["/example.org/mx", "/example.org/MX"],
+		["/Example.org/mx/history/", "/example.org/MX/history"],
+		["/example.org/A", "/example.org"],
+		["/example.org/a/history", "/example.org/history"],
+		["/example.org/A/20261230T160000Z.svg",
+		    "/example.org/20261230T160000Z.svg"],
 	]) {
 		const r = await w.get(from);
 		assert.equal(r.status, 301, from);
 		assert.equal(r.headers.get("location"), to);
 	}
 	for (const p of ["/a..b", "/%", "/%2F%2Fevil.example", "/a%20b",
-	    "/example.org/x", "/example.org/history/x",
+	    "/example.org/X", "/example.org/X/X", "/example.org/a_b",
+	    "/example.org/RRSIG",
+	    "/example.org/MX/20261230T160000Z", "/example.org/history/x",
 	    "/example.org/history/20261230T170000Z/x",
 	    "/example.org/20261230T160000Z/x", "/example.org/20260231T000000Z",
 	    "/example.org/20261230T160000Z.png", "//evil.example"])
@@ -338,12 +418,13 @@ test("what strangers' servers say cannot run or break out", async () => {
 	w.audit.zones[0].servers[0].name = evil;
 	for (const z of w.audit.zones)
 		z.zone = z.zone === "." ? "." : `${evil}.${z.zone}`;
-	w.audit.query.type = evil;
 	await w.check("example.org");
 	for (const p of ["/example.org", "/example.org/history"]) {
 		const r = await w.get(p, HTML);
 		const page = await r.text();
-		assert.match(page, /&lt;script/);
+		/* A verdict in a history holds nothing that a server said. */
+		if (p === "/example.org")
+			assert.match(page, /&lt;script/);
 		assert.doesNotMatch(page, /<script/);
 		const csp = r.headers.get("content-security-policy")!;
 		assert.match(csp, /default-src 'none'/);

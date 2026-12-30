@@ -27,8 +27,8 @@ import { type Auditor, check, CheckError } from "./check.ts";
 import { clientKey } from "./client.ts";
 import { draw } from "./draw.ts";
 import { MAX_FORM, PAGE } from "./limits.ts";
-import { fromPath, NameError, pathOf, readName, readStamp, stamp } from
-    "./names.ts";
+import { fromPath, NameError, pathOf, PLAIN, readName, readStamp, readType,
+    stamp } from "./names.ts";
 import { frontHtml, frontText, historyHtml, historyText, noteHtml,
     resultHtml } from "./page.ts";
 import { readCapped, Store } from "./store.ts";
@@ -85,10 +85,11 @@ function answer(form: Form, body: string, status = 200,
 
 /* Something other than a result. */
 function note(form: Form, status: number, heading: string, words: string,
-    more: { name?: string; offer?: boolean;
+    more: { name?: string; type?: string; types?: string[];
+    offer?: boolean;
     headers?: Record<string, string> } = {}): Response {
 	return answer(form, form === "html" ?
-	    noteHtml(heading, words, more.name, more.offer) :
+	    noteHtml(heading, words, more) :
 	    form === "json" ? JSON.stringify({ error: words }) + "\n" :
 	    `${words}\n`, status, more.headers);
 }
@@ -101,30 +102,33 @@ function moved(status: number, to: string): Response {
 	    "referrer-policy": "same-origin", "cache-control": "no-cache" } });
 }
 
-async function result(name: string, time: number, form: Form, store: Store,
-    more: Record<string, string> = {}): Promise<Response | null> {
-	const kept = await store.audit(name, time);
+async function result(name: string, type: string, time: number, form: Form,
+    store: Store, more: Record<string, string> = {}):
+    Promise<Response | null> {
+	const kept = await store.audit(name, type, time);
 	if (kept === null)
 		return null;
 	if (form === "json")
 		return answer(form, kept, 200, more);
 	const c = chain(readAudit(JSON.parse(kept)));
-	return answer(form, form === "html" ? resultHtml(name, time, c) :
+	return answer(form, form === "html" ? resultHtml(name, type, time, c) :
 	    form === "svg" ? draw(c) : text(c), 200, more);
 }
 
-async function history(name: string, before: number | undefined, form: Form,
-    store: Store, host: string): Promise<Response | null> {
-	const found = await store.history(name, PAGE + 1, before);
+async function history(name: string, type: string,
+    before: number | undefined, form: Form, store: Store, host: string):
+    Promise<Response | null> {
+	const found = await store.history(name, type, PAGE + 1, before);
 	if (found.length === 0)
 		return null;
 	const checks = found.slice(0, PAGE), older = found.length > PAGE;
 	if (form !== "json")
 		return answer(form, form === "html" ?
-		    historyHtml(name, checks, older) :
-		    historyText(name, checks, older, host));
-	const at = `https://${host}${pathOf(name)}`;
-	return answer(form, JSON.stringify({ name,
+		    historyHtml(name, type, checks, older,
+		    await store.types(name)) :
+		    historyText(name, type, checks, older, host));
+	const at = `https://${host}${pathOf(name, type)}`;
+	return answer(form, JSON.stringify({ name, type,
 	    checks: checks.map((c) => ({
 		time: new Date(c.time * 1000).toISOString(),
 		validation: c.state,
@@ -152,29 +156,37 @@ async function asked(req: Request, url: URL, env: Env, now: number,
 	const body = await readCapped(req.body, MAX_FORM);
 	if (body === null)
 		return note(form, 413, "Too long", "That is too long.");
-	const typed = new URLSearchParams(body).get("name") ?? "";
+	const fields = new URLSearchParams(body);
+	const typed = { name: fields.get("name") ?? "",
+	    type: fields.get("type") ?? "" };
 	const client = req.headers.get("cf-connecting-ip");
 	try {
-		const name = readName(typed);
-		const doing = check(name, client, now, store, env.KORIMAKO,
+		const name = readName(typed.name);
+		const doing = check(name, readType(typed.type), client, now, store, env.KORIMAKO,
 		    async () => env.CHECK_LIMITER === undefined ||
 		    (await env.CHECK_LIMITER.limit({ key: clientKey(client) }))
 		    .success);
 		/* Kept even if the visitor has given up waiting. */
 		wait(doing.catch(() => {}));
-		return moved(303, `${pathOf(name)}/${stamp((await doing).time)}`);
+		const done = await doing;
+		return moved(303, `${pathOf(name, done.type)}/${stamp(done.time)}`);
 	} catch (e) {
 		if (e instanceof NameError)
-			return note(form, 400, "Not a name", e.message,
-			    { name: typed });
+			return note(form, 400, "Not understood", e.message, typed);
 		if (e instanceof CheckError)
 			return note(form, e.status, "Not checked", e.message,
-			    { name: typed, headers: e.status === 429 ?
+			    { ...typed, headers: e.status === 429 ?
 			    { "retry-after": "60" } : {} });
 		throw e;
 	}
 }
 
+const subject = (name: string) => name === "." ? "The root zone" : name;
+
+/*
+ * The type is the first part after the name, unless that is a time or
+ * "history": A is left out, so /example.org/A is /example.org.
+ */
 async function page(url: URL, form: Form, store: Store): Promise<Response> {
 	const parts = url.pathname.slice(1).split("/");
 	let name: string;
@@ -189,21 +201,29 @@ async function page(url: URL, form: Form, store: Store): Promise<Response> {
 	if (parts.length > 1 && parts[parts.length - 1] === "")
 		parts.pop();
 	const rest = parts.slice(1);
-	const right = [pathOf(name), ...rest].join("/");
+	let type = PLAIN;
+	if (rest.length > 0 && /^[a-z][a-z0-9-]{0,15}$/i.test(rest[0]) &&
+	    rest[0] !== "history")
+		try {
+			type = readType(rest.shift()!);
+		} catch {
+			return missing(form);
+		}
+	const right = [pathOf(name, type), ...rest].join("/");
 	if (right !== url.pathname)
 		return moved(301, right);
 
 	let r: Response | null = null;
 	if (rest.length === 0) {
-		const [last] = await store.history(name, 1);
+		const [last] = await store.history(name, type, 1);
 		if (last !== undefined)
-			r = await result(name, last.time, form, store);
+			r = await result(name, type, last.time, form, store);
 	} else if (rest[0] === "history") {
 		const before = rest.length === 1 ? undefined :
 		    readStamp(rest[1]);
 		if (rest.length > 2 || before === null)
 			return missing(form);
-		r = await history(name, before, form, store, url.host);
+		r = await history(name, type, before, form, store, url.host);
 	} else if (rest.length === 1) {
 		const m = /^(\w+)(?:\.(json|svg|txt))?$/.exec(rest[0]);
 		const time = m === null ? null : readStamp(m[1]);
@@ -212,17 +232,17 @@ async function page(url: URL, form: Form, store: Store): Promise<Response> {
 		const as = m![2] === undefined ? form :
 		    m![2] === "txt" ? "text" : m![2] as Form;
 		/* The audit is for good; how it is drawn may improve. */
-		r = await result(name, time, as, store,
+		r = await result(name, type, time, as, store,
 		    { "cache-control": "public, max-age=3600" });
 		if (r === null)
 			return note(form, 404, "No such check",
-			    `${name === "." ? "The root zone" : name} was not ` +
-			    "checked here then.", { name });
+			    `${subject(name)} was not checked here for ${type} ` +
+			    "then.", { name, type });
 	} else
 		return missing(form);
 	return r ?? note(form, 404, "Not checked yet",
-	    `${name === "." ? "The root zone" : name} has not been checked ` +
-	    "here.", { name, offer: true });
+	    `${subject(name)} has not been checked here for ${type}.`,
+	    { name, type, offer: true, types: await store.types(name) });
 }
 
 const ROBOTS = "User-agent: *\nAllow: /$\nDisallow: /\n";

@@ -225,6 +225,18 @@ function drawLinks(d: Drawing, row: Row, top: number): void {
 		const x1 = LEFT[l.from.column] + width(l.from);
 		const x2 = LEFT[l.to.column];
 		const y1 = middle(l.from, top), y2 = middle(l.to, top);
+		if (l.from.column === 1 && !l.from.wide && l.to.column === 3 &&
+		    row.boxes.some((b) => b.column === 2)) {
+			/* A key-signing key signs it: over the other keys. */
+			const over = top + PAD / 2 - 1;
+			const out = (x1 + LEFT[2]) / 2;
+			const back = (LEFT[2] + WIDE[2] + x2) / 2;
+			d.path(`M${x1} ${y1}H${out}V${over}H${back}V${y2}H${x2}`,
+			    `link ${l.look}`);
+			if (l.look === "fault")
+				crosses.push([back, y2]);
+			continue;
+		}
 		d.path(`M${x1} ${y1}L${x2} ${y2}`, `link ${l.look}`);
 		if (l.look === "fault")
 			crosses.push([(x1 + x2) / 2, (y1 + y2) / 2]);
@@ -314,7 +326,10 @@ export function draw(c: Chain, heading = true): string {
 		const side = drawSide(r, row, y);
 		const deep = Math.max(1, ...row.boxes.map((b) => b.line + 1));
 		const boxes = PAD + deep * PITCH;
-		/* Clear of the line down to the next zone. */
+		/*
+		 * From the first box to 16 short of the line down to the next
+		 * zone, which would otherwise run through the words.
+		 */
 		const below = [...row.cautions.map((s) => [s, "s caution"]),
 		    ...row.remarks.map((s) => [s, "s"])].flatMap(([s, look]) =>
 		    lines(s, 13, DOWN - LEFT[0] - 16).map((l) => [l, look]));
