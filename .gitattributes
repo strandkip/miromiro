@@ -1,0 +1,3 @@
+# npm writes it: too long to read, and it would crowd the code out of
+# Lumo's review.
+package-lock.json -diff

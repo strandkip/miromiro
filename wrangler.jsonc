@@ -1,0 +1,52 @@
+// miromiro on Cloudflare Workers. See docs/setup.md for deploying it.
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "miromiro",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-12-01",
+	"workers_dev": true,
+	"preview_urls": false,
+	"send_metrics": false,
+	// Nothing is logged: no Workers Logs, no Logpush, no tail consumers.
+	"observability": { "enabled": false },
+	// Icons, a font and the example, served before the Worker runs. A
+	// file put in public/ is served to anyone, so test/app.test.ts holds
+	// it to what the pages use.
+	"assets": { "directory": "./public" },
+	// The Worker that asks the DNS, in the same account.
+	"services": [
+		{ "binding": "KORIMAKO", "service": "korimako" }
+	],
+	// Every audit, as korimako gave it: src/store.ts.
+	"r2_buckets": [
+		{ "binding": "AUDITS", "bucket_name": "miromiro" }
+	],
+	// The index of them. database_id is from the dashboard, and is not a
+	// secret: docs/setup.md.
+	"d1_databases": [
+		{
+			"binding": "DB",
+			"database_name": "miromiro",
+			"database_id": "00000000-0000-0000-0000-000000000000",
+			"migrations_dir": "migrations"
+		}
+	],
+	// Per client address. namespace_id is any number unique within the
+	// account. These must agree with src/limits.ts; test/app.test.ts
+	// checks that.
+	"ratelimits": [
+		// REQUESTS_PER_MINUTE
+		{
+			"name": "LIMITER",
+			"namespace_id": "1181",
+			"simple": { "limit": 120, "period": 60 }
+		},
+		// CHECKS_PER_MINUTE
+		{
+			"name": "CHECK_LIMITER",
+			"namespace_id": "1182",
+			"simple": { "limit": 5, "period": 60 }
+		}
+	],
+	"limits": { "cpu_ms": 10000 }
+}

@@ -2,10 +2,10 @@
 
 Draws the DNSSEC chain of trust for a name, from the root zone down, and
 says in a sentence where it breaks, if it does. It is the software for
-whybogus.org, a site that is still to be built. So far it draws audits
-that are already stored.
+whybogus.org, where you type a name and see it drawn. The site is written,
+and not open yet.
 
-![The chain of trust for dnssec-failed.org: unbroken through the root zone and org., and broken at the DS for key 42069, which the zone does not publish](docs/example.svg)
+![The chain of trust for dnssec-failed.org: unbroken through the root zone and org., and broken at the DS for key 42069, which the zone does not publish](public/example.svg)
 
 The miromiro, or North Island tomtit, is a small New Zealand bird with
 very good eyes. *He karu miromiro*, a miromiro's eye, is said of someone
@@ -39,9 +39,34 @@ for programs.
 authoritative servers, validates what they say, and gives the evidence
 with its findings. miromiro draws that, and asks the DNS nothing itself.
 
-## Using it
+## The site
 
-It needs Node.js 22.6 or later, and no packages:
+Type a name, and the site checks it and gives the result an address of its
+own, which stays. Every check is kept, and anyone can see a name's
+history. Nothing is kept about who asked.
+
+| Address | What is there |
+|---|---|
+| `/NAME` | The latest check of a name; the root zone is `@` |
+| `/NAME/history` | Every check of it, newest first |
+| `/NAME/20261230T155512Z` | One check, for good |
+| the same, with `.txt`, `.svg` or `.json` | In words, the drawing alone, or korimako's audit |
+
+A browser gets a page, and other programs get words, or JSON if they ask
+for it:
+
+    curl -L -d name=example.org https://whybogus.org/
+
+One check can send some 300 queries to other people's name servers, so it
+takes a button to start one, and there are limits: 5 checks a minute from
+one address, and 200 an hour and 2,000 a day in all. A name that was
+checked in the last minute is not checked again.
+
+How it is deployed is in [docs/setup.md](docs/setup.md).
+
+## Drawing without the site
+
+It needs Node.js 22.13 or later, and no packages:
 
     node --experimental-strip-types tools/audit.ts example.org >a.json
     node --experimental-strip-types tools/draw.ts a.json >a.svg
@@ -58,7 +83,7 @@ or send e-mail to jabley@strandkip.nl.
 
 ## Developing
 
-    make test      # Node.js 22.6 or later, nothing else
+    make test      # Node.js 22.13 or later, nothing else
     make fuzz      # more rounds of the fuzzer
     npm ci && make check
 
@@ -71,6 +96,11 @@ ISC; see [LICENCE](LICENCE). The code was written mostly with an AI
 model (Claude, by Anthropic), and it is not settled whether copyright
 applies to such code. Where it does, these are the terms, and where it
 does not, nothing restricts its use: the end of LICENCE says so.
+
+The artwork in `public/` is not under the ISC licence, but all rights
+reserved: see [LICENCE.artwork](LICENCE.artwork). `public/example.svg` is
+no part of it: miromiro drew that. The Poppins font there is under the SIL
+Open Font License, in `public/Poppins-OFL.txt`.
 
 The audits in `test/zones` hold public DNS data, as name servers gave
 it on 30 December 2026.

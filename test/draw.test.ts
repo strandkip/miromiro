@@ -27,10 +27,10 @@ import { text } from "../src/text.ts";
 import { NAMES, drawn, last, raw } from "./helpers.ts";
 import { wellFormed } from "./xml.ts";
 
-/* docs/example.svg is the README's, and the drawing to look at. */
+/* public/example.svg is the README's, and the drawing to look at. */
 test("the drawing in the README is the drawing we make", () => {
 	assert.equal(draw(drawn(raw("broken"))), readFileSync(
-	    new URL("../docs/example.svg", import.meta.url), "utf8"));
+	    new URL("../public/example.svg", import.meta.url), "utf8"));
 });
 
 for (const name of NAMES)

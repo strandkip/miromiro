@@ -290,13 +290,16 @@ function legend(d: Drawing, c: Chain, y: number): void {
 	d.text(WIDTH - EDGE, y + 5, dateTime(c.time), "s", "end");
 }
 
-export function draw(c: Chain): string {
+/* Without its heading, for a page that says the same above it. */
+export function draw(c: Chain, heading = true): string {
 	const d = new Drawing();
-	const title = fit(c.title, 21, WIDTH - 48);
-	d.text(24, 38, title, "t");
-	const detail = lines(c.detail, 13, WIDTH - 48);
-	detail.forEach((s, i) => d.text(24, 62 + i * 18, s, "s"));
-	const start = TOP + (detail.length - 1) * 18;
+	let start = TOP - 80;
+	if (heading) {
+		d.text(24, 38, fit(c.title, 21, WIDTH - 48), "t");
+		const detail = lines(c.detail, 13, WIDTH - 48);
+		detail.forEach((s, i) => d.text(24, 62 + i * 18, s, "s"));
+		start = TOP + (detail.length - 1) * 18;
+	}
 	HEADINGS.forEach((h, i) => d.text(LEFT[i], start - 12, h, "s"));
 
 	/* How tall each row is depends on what is in it. */

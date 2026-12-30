@@ -20,13 +20,24 @@ exactly right, and the words for it too.
 - `src/chain.ts`: an audit as rows, boxes and links, and the sentence
   that says what is wrong. Everything that needs to know DNSSEC is here.
 - `src/draw.ts`: that as SVG. `src/text.ts`: that in words.
+- `src/app.ts`: HTTP: which page an address is, and in which form.
+  `src/page.ts`: the pages. `src/names.ts`: what people type, to a name,
+  and names and times in addresses.
+- `src/check.ts`: one check: the limits, asking korimako through a service
+  binding, keeping the answer. `src/store.ts`: R2 and D1.
+  `src/limits.ts`: every limit. `src/client.ts`: whom a request is
+  counted against; the same file as korimako's.
+- `migrations/`: D1's schema. `public/`: icons, the font and the example,
+  served as they are. The artwork is all rights reserved
+  (`LICENCE.artwork`), copied unchanged from strandkip/tieke.
 - `tools/audit.ts`: fetches an audit from the public korimako and keeps
   the parts that are drawn. `tools/draw.ts`: draws a stored one.
 - `tools/check-licence`: copied from strandkip/conventions.
 - `test/zones`: audits of real zones, and `test/expected` what they
-  come to in words. `docs/example.svg` is the drawing of `broken`, which
+  come to in words. `public/example.svg` is the drawing of `broken`, which
   the README shows and a test compares.
 - `test/helpers.ts`: reading those, and changing copies.
+  `test/world.ts`: D1 on `node:sqlite`, R2 in a map, and a korimako.
   `test/xml.ts`: whether a drawing is well-formed.
 
 ## Rules learnt so far
@@ -35,6 +46,14 @@ exactly right, and the words for it too.
   repeat what strangers' servers said. Read it only through
   `readAudit()`, which throws only `AuditError`, and put every string in
   a drawing through `esc()`. The fuzzer holds both to that.
+- The audits in R2 are what the site keeps, as korimako gave them. D1 is an
+  index that can be made again from them. Never rewrite an audit.
+- A GET never starts a check, whatever it is of: robots follow links.
+- Keep nothing about who asked: no log, no address, no list of what has
+  been checked lately.
+- The site's own addresses are `/`, `/robots.txt` and the files in
+  `public/`. Everything else begins with a name, so do not add a page at a
+  path that could be one.
 - Never cut a key tag short: it is what people look for. Text is measured
   with Helvetica's own widths, and a guess at them once turned 38696
   into "3…6". What does not fit keeps its beginning and end, and the
@@ -46,7 +65,7 @@ exactly right, and the words for it too.
   signing".
 - An unsigned zone, NSEC, a spare key and two keys with one tag are not
   faults.
-- `test/expected` and `docs/example.svg` are what people will see. `make
+- `test/expected` and `public/example.svg` are what people will see. `make
   expected` writes them again: read the difference before keeping it.
 - The stored audits are of real zones as they were on 30 December 2026.
   When a test needs a fault that none has, change a copy in the test, as
@@ -59,7 +78,7 @@ exactly right, and the words for it too.
 
 ## Build and test
 
-    make test      # Node.js 22.6 or later, nothing else
+    make test      # Node.js 22.13 or later, nothing else
     npm ci && make check
 
 When adding tests, break the code on purpose and check that they notice.
