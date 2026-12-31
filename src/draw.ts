@@ -45,10 +45,13 @@ const HEADINGS = ["Vouched for by", "Key-signing keys",
     "Zone-signing keys", "What is signed"];
 const NAME = 165;		/* the width of a zone's name */
 const DOTS = 10;		/* to a line */
+const NAMED = 3;		/* addresses named beside a zone, at most */
 
 const STYLE = `text{font-family:Helvetica,Arial,sans-serif;fill:#23272b}
 .t{font-size:21px;font-weight:700}
 .s{font-size:13px;fill:#5b636b}
+.a{font-size:12px;fill:#23272b}
+a .s{text-decoration:underline}
 .k{font-size:17px;font-weight:700}
 .k.fault,.s.fault{fill:#b3261e}
 .s.chain{fill:#0b6e69}
@@ -151,6 +154,18 @@ export function wrap(name: string, size: number, width: number): string[] {
 	return kept.map((l) => fit(l, size, width));
 }
 
+/* An address, on a second line if it needs one, broken after a colon. */
+export function foldAddress(s: string, size: number, width: number):
+    string[] {
+	if (measure(s, size) <= width)
+		return [s];
+	for (let n = s.lastIndexOf(":"); n > 0; n = s.lastIndexOf(":", n - 1))
+		if (measure(s.slice(0, n + 1), size) <= width)
+			return [s.slice(0, n + 1),
+			    fit(s.slice(n + 1), size, width)];
+	return [fit(s, size, width)];
+}
+
 /* Words on lines no wider than width. */
 function lines(s: string, size: number, width: number): string[] {
 	const out: string[] = [];
@@ -246,7 +261,7 @@ function drawLinks(d: Drawing, row: Row, top: number): void {
 }
 
 /* The height of the words and dots beside a row. */
-function drawSide(d: Drawing, row: Row, top: number): number {
+function drawSide(d: Drawing, row: Row, top: number, link: string): number {
 	const x = EDGE + 16;
 	const tone = row.look === "fault" ? " fault" : "";
 	let y = top + 34;
@@ -257,8 +272,12 @@ function drawSide(d: Drawing, row: Row, top: number): number {
 	d.text(x, y + 2, row.state, `s${row.look === "chain" ? " chain" :
 	    tone}`);
 	y += 24;
+	if (link !== "")
+		d.parts.push(`<a href="${esc(link)}">`);
 	for (const g of row.groups)
 		y = drawGroup(d, g, x, y);
+	if (link !== "")
+		d.parts.push("</a>");
 	return y - top;
 }
 
@@ -267,13 +286,28 @@ function drawGroup(d: Drawing, g: Group, x: number, y: number): number {
 	for (let i = 0; i < shown; i++) {
 		const cx = x + 5 + (i % DOTS) * 14;
 		const cy = y + Math.floor(i / DOTS) * 14;
+		const p = g.at[i];
+		const title = `<title>${esc(`${p.server} ${p.address}: ` +
+		    p.said)}</title>`;
 		d.parts.push(g.kind === "other" ?
 		    `<rect x="${cx - 4}" y="${cy - 4}" width="8" height="8" ` +
-		    `class="other"/>` : `<circle cx="${cx}" cy="${cy}" ` +
-		    `r="4.5" class="${g.kind}"/>`);
+		    `class="other">${title}</rect>` :
+		    `<circle cx="${cx}" cy="${cy}" r="4.5" class="${g.kind}">` +
+		    `${title}</circle>`);
 	}
-	const below = y + Math.ceil(shown / DOTS) * 14 + (shown > 0 ? 6 : 0);
+	let below = y + Math.ceil(shown / DOTS) * 14 + (shown > 0 ? 6 : 0);
 	d.text(x, below, g.text, "s");
+	/* Those that differ from the rest are what people look for. */
+	if (g.kind === "silent" || g.kind === "other") {
+		for (const p of g.at.slice(0, NAMED)) {
+			d.text(x, below += 19, fit(p.server, 12, NAME), "a");
+			for (const s of foldAddress(p.address, 12, NAME))
+				d.text(x, below += 15, s, "a");
+		}
+		if (g.count > NAMED)
+			d.text(x, below += 19, `and ${g.count - NAMED} more`,
+			    "a");
+	}
 	return below + 20;
 }
 
@@ -305,8 +339,12 @@ function legend(d: Drawing, c: Chain, y: number): void {
 	d.text(WIDTH - EDGE, y + 5, dateTime(c.time), "s", "end");
 }
 
-/* Without its heading, for a page that says the same above it. */
-export function draw(c: Chain, heading = true): string {
+/*
+ * Without its heading, for a page that says the same above it. servers is
+ * the address of the list of name servers, for the words beside each zone
+ * to lead to.
+ */
+export function draw(c: Chain, heading = true, servers = ""): string {
 	const d = new Drawing();
 	let start = TOP - 80;
 	if (heading) {
@@ -321,9 +359,10 @@ export function draw(c: Chain, heading = true): string {
 	const tops: number[] = [];
 	const rows: Drawing[] = [];
 	let y = start;
-	for (const row of c.rows) {
+	for (const [i, row] of c.rows.entries()) {
 		const r = new Drawing();
-		const side = drawSide(r, row, y);
+		const side = drawSide(r, row, y, servers === "" ? "" :
+		    `${servers}#zone-${i + 1}`);
 		const deep = Math.max(1, ...row.boxes.map((b) => b.line + 1));
 		const boxes = PAD + deep * PITCH;
 		/*

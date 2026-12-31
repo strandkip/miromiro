@@ -110,8 +110,33 @@ test("addresses that disagree about the keys are told apart", () => {
 	assert.deepEqual(r.groups.map((g) => [g.kind, g.text]), [
 	    ["same", "11 addresses give 4 keys"],
 	    ["other", "3 addresses give 3 keys"]]);
+	/* Each address is with what it said, and the odd ones are named. */
+	const odd = r.places.filter((p) => p.kind === "other");
+	assert.deepEqual(r.groups[1].at, odd);
+	assert.deepEqual(odd.map((p) => p.address).sort(), disagreeing().queries
+	    .filter((q: Raw) => q.response === "other").map((q: Raw) =>
+	    q.address).sort());
+	assert.ok(odd.every((p) => p.said === "answered, and gives 3 keys"));
+	assert.equal(r.places.length, 14);
 	assert.equal(box(r, 2, "8460").note, "at 11 of 14 addresses");
 	assert.equal(box(r, 2, "43220").note, "");
+});
+
+test("every address is listed with what became of it", () => {
+	const count = (name: string, zone: number) => {
+		const n: Record<string, number> = {};
+		for (const p of drawn(raw(name)).rows[zone].places)
+			n[p.said] = (n[p.said] ?? 0) + 1;
+		return n;
+	};
+	assert.deepEqual(count("wrecked", 0), { answered: 5, "not asked": 21 });
+	assert.deepEqual(count("wrecked", 1), { answered: 7,
+	    "did not answer": 1 });
+	/* Read through a resolver, but its servers are listed all the same. */
+	assert.deepEqual(count("resolver", 2), { "out of our reach": 12 });
+	const a = raw("wrecked");
+	a.zones[1].servers[0].addresses[0].reach = "lost";
+	assert.equal(drawn(a).rows[1].places[0].said, "not known");
 });
 
 test("the order of the keys is no disagreement", () => {

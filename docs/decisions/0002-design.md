@@ -22,6 +22,10 @@ The software and its repository are miromiro. The site is whybogus.org.
   learns where to look.
 - One thick line runs from the trust anchor for as far as the chain
   holds. The first break is where it stops.
+- A dot for each name server's address says how many answered. The ones
+  that did not, or that give other keys, are named beside the zone, three
+  at most; the rest is a page of its own, since a zone can have dozens
+  (Joe asked which was which on 31 December 2026).
 - The drawing opens with one sentence saying what is wrong, or that
   nothing is.
 - Colour never carries meaning alone: line, outline or words differ too.

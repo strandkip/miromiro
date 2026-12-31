@@ -22,7 +22,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { draw, esc, fit, measure, wrap } from "../src/draw.ts";
+import { draw, esc, fit, foldAddress, measure, wrap } from "../src/draw.ts";
 import { text } from "../src/text.ts";
 import { NAMES, drawn, last, raw } from "./helpers.ts";
 import { wellFormed } from "./xml.ts";
@@ -72,6 +72,36 @@ test("a caution is under its zone, and a long line is folded", () => {
 	assert.match(svg, />Signed with a post-quantum [^<]*</);
 	assert.match(svg, />could still forge this chain\.</);
 	assert.doesNotMatch(svg, />Signed with [^<]*\u2026/);
+});
+
+test("addresses that did not answer are named beside their zone", () => {
+	const svg = draw(drawn(raw("wrecked")));
+	assert.match(svg, />a\.ns\.nic\.cz\.<.*\n.*>2001:678:f::1</);
+	assert.match(svg, /<title>a\.ns\.nic\.cz\. 2001:678:f::1: did not answer</);
+	/* Every dot says whose it is, and only the odd ones are written out. */
+	assert.match(svg, /<title>[^<]*194\.0\.12\.1: answered</);
+	assert.doesNotMatch(svg, />194\.0\.12\.1</);
+	/* Three are named, and the rest counted. */
+	const four = draw(drawn(raw("rollover")));
+	assert.equal(four.match(/class="a">[ef]\.root-servers/g)?.length, 3);
+	assert.match(four, />and 1 more</);
+	/* With somewhere to go, the words lead there, zone by zone. */
+	const linked = draw(drawn(raw("wrecked")), false, "/cz/x");
+	wellFormed(linked);
+	assert.deepEqual([...linked.matchAll(/href="([^"]*)"/g)].map((m) =>
+	    m[1]), ["/cz/x#zone-1", "/cz/x#zone-2", "/cz/x#zone-3"]);
+});
+
+test("a long address goes on two lines, and is not cut short", () => {
+	const long = "2001:db8:1111:2222:3333:4444:5555:6666";
+	const two = foldAddress(long, 12, 165);
+	assert.equal(two.length, 2);
+	assert.equal(two.join(""), long);
+	assert.ok(two.every((s) => measure(s, 12) <= 165));
+	assert.deepEqual(foldAddress("192.0.2.1", 12, 165), ["192.0.2.1"]);
+	const junk = foldAddress("x".repeat(99), 12, 165);
+	assert.equal(junk.length, 1);
+	assert.ok(measure(junk[0], 12) <= 165);
 });
 
 test("the legend explains only what is drawn", () => {

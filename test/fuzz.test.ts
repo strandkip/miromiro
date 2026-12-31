@@ -29,7 +29,8 @@ import { test } from "node:test";
 import { AuditError, readAudit } from "../src/audit.ts";
 import { chain } from "../src/chain.ts";
 import { draw } from "../src/draw.ts";
-import { text } from "../src/text.ts";
+import { serversHtml } from "../src/page.ts";
+import { serversText, text } from "../src/text.ts";
 import { NAMES, raw } from "./helpers.ts";
 import type { Raw } from "./helpers.ts";
 import { wellFormed } from "./xml.ts";
@@ -102,7 +103,9 @@ test(`${ROUNDS} spoilt audits are drawn or refused`, () => {
 			const c = chain(readAudit(JSON.parse(
 			    JSON.stringify(a))));
 			text(c);
-			wellFormed(draw(c));
+			wellFormed(draw(c, true, "/a/b"));
+			serversText(c);
+			assert.doesNotMatch(serversHtml("a", "A", 0, c), /<&"/);
 			drew++;
 		} catch (e) {
 			if (!(e instanceof AuditError))

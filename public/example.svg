@@ -4,6 +4,8 @@
 <style>text{font-family:Helvetica,Arial,sans-serif;fill:#23272b}
 .t{font-size:21px;font-weight:700}
 .s{font-size:13px;fill:#5b636b}
+.a{font-size:12px;fill:#23272b}
+a .s{text-decoration:underline}
 .k{font-size:17px;font-weight:700}
 .k.fault,.s.fault{fill:#b3261e}
 .s.chain{fill:#0b6e69}
@@ -40,11 +42,11 @@
 <path d="M1104 390V554H290V596" class="link chain"/>
 <text x="32" y="146" class="k">root zone</text>
 <text x="32" y="168" class="s chain">secure</text>
-<circle cx="37" cy="190" r="4.5" class="same"/>
-<circle cx="51" cy="190" r="4.5" class="same"/>
-<circle cx="65" cy="190" r="4.5" class="same"/>
-<circle cx="79" cy="190" r="4.5" class="same"/>
-<circle cx="93" cy="190" r="4.5" class="same"/>
+<circle cx="37" cy="190" r="4.5" class="same"><title>a.root-servers.net. 198.41.0.4: answered</title></circle>
+<circle cx="51" cy="190" r="4.5" class="same"><title>b.root-servers.net. 170.247.170.2: answered</title></circle>
+<circle cx="65" cy="190" r="4.5" class="same"><title>d.root-servers.net. 199.7.91.13: answered</title></circle>
+<circle cx="79" cy="190" r="4.5" class="same"><title>g.root-servers.net. 192.112.36.4: answered</title></circle>
+<circle cx="93" cy="190" r="4.5" class="same"><title>j.root-servers.net. 192.58.128.30: answered</title></circle>
 <text x="32" y="210" class="s">5 addresses sampled</text>
 <path d="M375 158L418 158" class="link chain"/>
 <path d="M654 158L697 158" class="link chain"/>
@@ -90,18 +92,18 @@
 </g>
 <text x="32" y="378" class="k">org.</text>
 <text x="32" y="400" class="s chain">secure</text>
-<circle cx="37" cy="422" r="4.5" class="same"/>
-<circle cx="51" cy="422" r="4.5" class="same"/>
-<circle cx="65" cy="422" r="4.5" class="same"/>
-<circle cx="79" cy="422" r="4.5" class="same"/>
-<circle cx="93" cy="422" r="4.5" class="same"/>
-<circle cx="107" cy="422" r="4.5" class="same"/>
-<circle cx="121" cy="422" r="4.5" class="same"/>
-<circle cx="135" cy="422" r="4.5" class="same"/>
-<circle cx="149" cy="422" r="4.5" class="same"/>
-<circle cx="163" cy="422" r="4.5" class="same"/>
-<circle cx="37" cy="436" r="4.5" class="same"/>
-<circle cx="51" cy="436" r="4.5" class="same"/>
+<circle cx="37" cy="422" r="4.5" class="same"><title>v0n3.pir-ns.org. 199.19.57.1: answered</title></circle>
+<circle cx="51" cy="422" r="4.5" class="same"><title>v0n3.pir-ns.org. 2001:500:f::1: answered</title></circle>
+<circle cx="65" cy="422" r="4.5" class="same"><title>v0n0.pir-ns.org. 199.19.56.1: answered</title></circle>
+<circle cx="79" cy="422" r="4.5" class="same"><title>v0n0.pir-ns.org. 2001:500:e::1: answered</title></circle>
+<circle cx="93" cy="422" r="4.5" class="same"><title>v2n1.pir-ns.org. 199.249.120.1: answered</title></circle>
+<circle cx="107" cy="422" r="4.5" class="same"><title>v2n1.pir-ns.org. 2001:500:48::1: answered</title></circle>
+<circle cx="121" cy="422" r="4.5" class="same"><title>v0n2.pir-ns.org. 199.19.53.1: answered</title></circle>
+<circle cx="135" cy="422" r="4.5" class="same"><title>v0n2.pir-ns.org. 2001:500:b::1: answered</title></circle>
+<circle cx="149" cy="422" r="4.5" class="same"><title>v0n1.pir-ns.org. 199.19.54.1: answered</title></circle>
+<circle cx="163" cy="422" r="4.5" class="same"><title>v0n1.pir-ns.org. 2001:500:c::1: answered</title></circle>
+<circle cx="37" cy="436" r="4.5" class="same"><title>v2n0.pir-ns.org. 199.249.112.1: answered</title></circle>
+<circle cx="51" cy="436" r="4.5" class="same"><title>v2n0.pir-ns.org. 2001:500:40::1: answered</title></circle>
 <text x="32" y="456" class="s">12 addresses agree</text>
 <path d="M375 390L418 390" class="link chain"/>
 <path d="M654 390L697 390" class="link chain"/>
@@ -142,16 +144,16 @@
 </g>
 <text x="32" y="610" class="k fault">dnssec-failed.org.</text>
 <text x="32" y="632" class="s fault">bogus</text>
-<circle cx="37" cy="654" r="4.5" class="same"/>
-<circle cx="51" cy="654" r="4.5" class="same"/>
-<circle cx="65" cy="654" r="4.5" class="same"/>
-<circle cx="79" cy="654" r="4.5" class="same"/>
-<circle cx="93" cy="654" r="4.5" class="same"/>
-<circle cx="107" cy="654" r="4.5" class="same"/>
-<circle cx="121" cy="654" r="4.5" class="same"/>
-<circle cx="135" cy="654" r="4.5" class="same"/>
-<circle cx="149" cy="654" r="4.5" class="same"/>
-<circle cx="163" cy="654" r="4.5" class="same"/>
+<circle cx="37" cy="654" r="4.5" class="same"><title>dns105.comcast.net. 68.87.72.244: answered</title></circle>
+<circle cx="51" cy="654" r="4.5" class="same"><title>dns105.comcast.net. 2001:558:100e:5:68:87:72:244: answered</title></circle>
+<circle cx="65" cy="654" r="4.5" class="same"><title>dns101.comcast.net. 69.252.250.103: answered</title></circle>
+<circle cx="79" cy="654" r="4.5" class="same"><title>dns101.comcast.net. 2001:558:fe23:8:69:252:250:103: answered</title></circle>
+<circle cx="93" cy="654" r="4.5" class="same"><title>dns102.comcast.net. 68.87.85.132: answered</title></circle>
+<circle cx="107" cy="654" r="4.5" class="same"><title>dns102.comcast.net. 2001:558:1004:7:68:87:85:132: answered</title></circle>
+<circle cx="121" cy="654" r="4.5" class="same"><title>dns103.comcast.net. 68.87.76.228: answered</title></circle>
+<circle cx="135" cy="654" r="4.5" class="same"><title>dns103.comcast.net. 2001:558:1014:c:68:87:76:228: answered</title></circle>
+<circle cx="149" cy="654" r="4.5" class="same"><title>dns104.comcast.net. 68.87.68.244: answered</title></circle>
+<circle cx="163" cy="654" r="4.5" class="same"><title>dns104.comcast.net. 2001:558:100a:5:68:87:68:244: answered</title></circle>
 <text x="32" y="674" class="s">10 addresses agree</text>
 <path d="M933 622L976 622" class="link cut"/>
 <path d="M375 622L418 622" class="link fault"/>

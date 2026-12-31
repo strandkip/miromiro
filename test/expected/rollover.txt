@@ -3,6 +3,10 @@ Every link holds, from IANA's trust anchor to the answer.
 Checked 30 December 2026, 16:30 UTC.
 
 root zone: secure (22 addresses agree; 4 did not answer)
+  e.root-servers.net. 192.203.230.10: did not answer
+  e.root-servers.net. 2001:500:a8::e: did not answer
+  f.root-servers.net. 192.5.5.241: did not answer
+  f.root-servers.net. 2001:500:2f::f: did not answer
   vouched for by: Trust anchor, 38696, from IANA [ok]
   vouched for by: Trust anchor, 20326, from IANA [not in use]
   key-signing key: 38696 (RSASHA256), signs the keys [ok]

@@ -25,12 +25,25 @@
  */
 
 import { dateTime } from "./chain.ts";
-import type { Box, Chain, Look } from "./chain.ts";
+import type { Box, Chain, Look, Place } from "./chain.ts";
 
 const MARKS: Record<Look, string> = { chain: "ok", cut: "cut off",
     fault: "FAULT", idle: "not in use" };
 const COLUMNS = ["vouched for by", "key-signing key", "zone-signing key",
     "signed"];
+
+/* What "did not answer" means, and does not. */
+const REACH = "Asked over TCP from one place on the network. An " +
+    "address that did not answer there may answer elsewhere, or over UDP.";
+
+const BEYOND = "Out of our reach are addresses that korimako, which asks, " +
+    "cannot connect to from where it runs. That is no fault of theirs.";
+
+/* What to know before reading a list of name servers. */
+export function reach(c: Chain): string {
+	return c.rows.some((r) => r.places.some((p) =>
+	    p.kind === "unreachable")) ? `${REACH} ${BEYOND}` : REACH;
+}
 
 /* A name could hold a control character, which a terminal would obey. */
 function plain(s: string): string {
@@ -45,12 +58,28 @@ function line(b: Box): string {
 	    ` [${b.absent && b.look === "idle" ? "missing" : MARKS[b.look]}]`}`;
 }
 
+const place = (p: Place) => `  ${p.server} ${p.address}: ${p.said}`;
+
+/* Every address of every zone's name servers, and what became of it. */
+export function serversText(c: Chain): string {
+	const out = [`Name servers asked for: ${c.title}`, reach(c),
+	    `Checked ${dateTime(c.time)}.`];
+	for (const r of c.rows)
+		out.push("", `${r.name}: ` +
+		    r.groups.map((g) => g.text).join("; "),
+		    ...r.places.map(place));
+	return out.map(plain).join("\n") + "\n";
+}
+
 export function text(c: Chain): string {
 	const out = [c.title, c.detail, `Checked ${dateTime(c.time)}.`];
 	for (const r of c.rows) {
 		out.push("", `${r.name}: ${r.state}` +
 		    `${r.groups.length === 0 ? "" :
 		    ` (${r.groups.map((g) => g.text).join("; ")})`}`);
+		for (const g of r.groups)
+			if (g.kind === "silent" || g.kind === "other")
+				out.push(...g.at.map(place));
 		for (const b of [...r.boxes].sort((x, y) => x.column - y.column ||
 		    x.line - y.line))
 			out.push(line(b));

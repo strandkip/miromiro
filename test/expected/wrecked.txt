@@ -12,6 +12,7 @@ root zone: secure (5 addresses sampled)
   signed: DS for cz., names key 20237 [ok]
 
 cz.: secure (7 addresses agree; 1 did not answer)
+  a.ns.nic.cz. 2001:678:f::1: did not answer
   vouched for by: DS 20237, in the root zone [ok]
   key-signing key: 20237 (ECDSAP256SHA256), signs the keys [ok]
   zone-signing key: 26143 (ECDSAP256SHA256), signs the zone [ok]

@@ -3,6 +3,7 @@ Every link holds, from IANA's trust anchor to the answer.
 Checked 30 December 2026, 19:10 UTC.
 
 root zone: secure (4 addresses sampled; 1 did not answer)
+  d.root-servers.net. 199.7.91.13: did not answer
   vouched for by: Trust anchor, 38696, from IANA [ok]
   vouched for by: Trust anchor, 20326, from IANA [not in use]
   key-signing key: 38696 (RSASHA256), signs the keys [ok]

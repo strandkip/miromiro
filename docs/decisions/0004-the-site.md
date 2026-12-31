@@ -53,7 +53,8 @@ case, so neither can be a type. `/NAME/A` redirects to `/NAME`. Names are in low
 case with no last dot, and other spellings redirect. The root zone is `@`,
 as in a master file, since a browser turns `/.` into `/`. Every address
 gives HTML to a browser, words to other programs, and JSON to one that asks
-for it; a dated one also takes `.txt`, `.svg` and `.json`. Robots are asked
+for it; a dated one also takes `.txt`, `.svg` and `.json`, and has `/servers` after
+it for the list of name servers. Robots are asked
 to keep to the front page.
 
 Names are of letters, digits, hyphens and underscores, and
