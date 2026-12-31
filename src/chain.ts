@@ -57,9 +57,17 @@ export interface Link {
 	look: "chain" | "cut" | "fault";
 }
 
+/* A name server's address, and what became of asking it. */
+export interface Place {
+	server: string;
+	address: string;
+	kind: Group["kind"] | "unasked";
+	said: string;
+}
+
 /* Addresses that said the same thing. */
 export interface Group {
-	count: number;
+	at: Place[];		/* none, for a zone read through a resolver */
 	kind: "same" | "other" | "silent" | "unreachable";
 	text: string;
 }
@@ -70,6 +78,7 @@ export interface Row {
 	state: string;
 	look: Look;
 	groups: Group[];
+	places: Place[];	/* every address, those not asked included */
 	cautions: string[];	/* what the registry advises against */
 	remarks: string[];
 	boxes: Box[];
@@ -91,6 +100,14 @@ export interface Chain {
 	rows: Row[];
 	descents: (Descent | null)[];	/* one fewer than the rows */
 }
+
+/* What korimako says became of asking an address. */
+const REACHED = new Map<string, Pick<Place, "kind" | "said">>([
+    ["tcp", { kind: "same", said: "answered" }],
+    ["no-response", { kind: "silent", said: "did not answer" }],
+    ["unreachable-from-vantage", { kind: "unreachable",
+	said: "out of our reach" }],
+    ["not-asked", { kind: "unasked", said: "not asked" }]]);
 
 /* More boxes than this in a column are counted, not drawn. */
 export const MAX_LINES = 6;
@@ -259,7 +276,7 @@ class RowMaker {
 			    [z.state],
 			look: secure ? "chain" : z.state === "bogus" ? "fault" :
 			    "idle",
-			groups: this.groups(),
+			...this.servers(),
 			cautions: [],
 			remarks: [],
 			boxes: [],
@@ -296,50 +313,59 @@ class RowMaker {
 		return out;
 	}
 
-	groups(): Group[] {
+	/* The addresses, in groups for the drawing and each by itself. */
+	servers(): { groups: Group[]; places: Place[] } {
 		const z = this.z;
+		const places = z.addresses.map(({ server, address, reach }):
+		    Place => ({ server, address, ...REACHED.get(reach) ??
+		    { kind: "unasked", said: "not known" } }));
 		if (z.viaResolver)
-			return [{ count: 0, kind: "unreachable",
-			    text: "read through 1.1.1.1" }];
-		const out: Group[] = [];
-		const asked = z.addresses.filter((x) => x.reach === "tcp");
+			return { places, groups: [{ at: [],
+			    kind: "unreachable", text: "read through 1.1.1.1" }] };
+		const groups: Group[] = [];
+		const group = (at: Place[], kind: Group["kind"], text: string) =>
+		    groups.push({ at, kind, text });
+		const of = (kind: Place["kind"]) => places.filter((x) =>
+		    x.kind === kind);
+		const asked = of("same");
+		const silent = of("silent"), beyond = of("unreachable");
 		const keys = this.keysAt();
-		const sets = new Map<string, { n: number; keys: number }>();
+		const sets = new Map<string, { at: Place[]; keys: number }>();
 		for (const x of asked) {
 			const ks = keys.get(x.address);
 			if (ks === undefined)
 				continue;
 			const k = JSON.stringify(ks.map(body).sort());
-			const s = sets.get(k) ?? { n: 0, keys: ks.length };
-			s.n++;
+			const s = sets.get(k) ?? { at: [], keys: ks.length };
+			s.at.push(x);
 			sets.set(k, s);
 		}
 		const plural = (n: number, w: string, ws: string) =>
 		    `${n} ${n === 1 ? w : ws}`;
 		if (sets.size > 1)
-			[...sets.values()].sort((a, b) => b.n - a.n)
-			    .forEach((s, i) => out.push({ count: s.n,
-			    kind: i === 0 ? "same" : "other",
-			    text: `${plural(s.n, "address gives",
-			    "addresses give")} ${s.keys === 0 ? "no keys" :
-			    plural(s.keys, "key", "keys")}` }));
+			[...sets.values()].sort((a, b) => b.at.length -
+			    a.at.length).forEach(({ at, keys: n }, i) => {
+				const what = n === 0 ? "no keys" :
+				    plural(n, "key", "keys");
+				for (const x of at) {
+					x.kind = i === 0 ? "same" : "other";
+					x.said = `answered, and gives ${what}`;
+				}
+				group(at, i === 0 ? "same" : "other",
+				    `${plural(at.length, "address gives",
+				    "addresses give")} ${what}`);
+			});
 		else if (asked.length > 0)
-			out.push({ count: asked.length, kind: "same",
-			    text: z.sampled ? plural(asked.length,
+			group(asked, "same", z.sampled ? plural(asked.length,
 			    "address sampled", "addresses sampled") :
 			    asked.length === 1 ? "1 address" :
-			    `${asked.length} addresses agree` });
-		const silent = z.addresses.filter((x) => x.reach ===
-		    "no-response").length;
-		if (silent > 0)
-			out.push({ count: silent, kind: "silent",
-			    text: `${silent} did not answer` });
-		const beyond = z.addresses.filter((x) => x.reach ===
-		    "unreachable-from-vantage").length;
-		if (beyond > 0)
-			out.push({ count: beyond, kind: "unreachable",
-			    text: `${beyond} out of our reach` });
-		return out;
+			    `${asked.length} addresses agree`);
+		if (silent.length > 0)
+			group(silent, "silent", `${silent.length} did not answer`);
+		if (beyond.length > 0)
+			group(beyond, "unreachable",
+			    `${beyond.length} out of our reach`);
+		return { groups, places };
 	}
 
 	use(k: Key): Omit<KeyUse, "box"> {

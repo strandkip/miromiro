@@ -30,9 +30,9 @@ import { MAX_FORM, PAGE } from "./limits.ts";
 import { fromPath, NameError, pathOf, PLAIN, readName, readStamp, readType,
     stamp } from "./names.ts";
 import { frontHtml, frontText, historyHtml, historyText, noteHtml,
-    resultHtml } from "./page.ts";
+    resultHtml, serversHtml } from "./page.ts";
 import { readCapped, Store } from "./store.ts";
-import { text } from "./text.ts";
+import { serversText, text } from "./text.ts";
 
 interface RateLimit {
 	limit(o: { key: string }): Promise<{ success: boolean }>;
@@ -48,6 +48,9 @@ export interface Env {
 }
 
 type Form = "html" | "json" | "text" | "svg";
+
+/* One check: the drawing of it, or the list of its name servers. */
+type View = "chain" | "servers";
 
 const TYPES: Record<Form, string> = {
 	html: "text/html; charset=utf-8",
@@ -103,14 +106,21 @@ function moved(status: number, to: string): Response {
 }
 
 async function result(name: string, type: string, time: number, form: Form,
-    store: Store, more: Record<string, string> = {}):
+    store: Store, more: Record<string, string> = {}, view: View = "chain"):
     Promise<Response | null> {
 	const kept = await store.audit(name, type, time);
 	if (kept === null)
 		return null;
-	if (form === "json")
+	if (form === "json" && view === "chain")
 		return answer(form, kept, 200, more);
 	const c = chain(readAudit(JSON.parse(kept)));
+	if (view === "servers")
+		return answer(form, form === "html" ?
+		    serversHtml(name, type, time, c) :
+		    form === "json" ? JSON.stringify(c.rows.map((r) =>
+		    ({ zone: r.zone, servers: r.places.map((p) =>
+		    ({ name: p.server, address: p.address, result: p.said })) })))
+		    + "\n" : serversText(c), 200, more);
 	return answer(form, form === "html" ? resultHtml(name, type, time, c) :
 	    form === "svg" ? draw(c) : text(c), 200, more);
 }
@@ -211,6 +221,8 @@ async function page(url: URL, form: Form, store: Store): Promise<Response> {
 		}
 	if (rest[0]?.toLowerCase() === "history")
 		rest[0] = "history";
+	if (rest[1]?.toLowerCase() === "servers")
+		rest[1] = "servers";
 	const right = [pathOf(name, type), ...rest].join("/");
 	if (right !== url.pathname)
 		return moved(301, right);
@@ -226,16 +238,18 @@ async function page(url: URL, form: Form, store: Store): Promise<Response> {
 		if (rest.length > 2 || before === null)
 			return missing(form);
 		r = await history(name, type, before, form, store, url.host);
-	} else if (rest.length === 1) {
+	} else if (rest.length === 1 ||
+	    (rest.length === 2 && rest[1] === "servers")) {
+		const view = rest.length === 2 ? "servers" : "chain";
 		const m = /^(\w+)(?:\.(json|svg|txt))?$/.exec(rest[0]);
 		const time = m === null ? null : readStamp(m[1]);
-		if (time === null)
+		if (time === null || (view === "servers" && m![2] !== undefined))
 			return missing(form);
 		const as = m![2] === undefined ? form :
 		    m![2] === "txt" ? "text" : m![2] as Form;
 		/* The audit is for good; how it is drawn may improve. */
 		r = await result(name, type, time, as, store,
-		    { "cache-control": "public, max-age=3600" });
+		    { "cache-control": "public, max-age=3600" }, view);
 		if (r === null)
 			return note(form, 404, "No such check",
 			    `${subject(name)} was not checked here for ${type} ` +

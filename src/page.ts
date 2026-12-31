@@ -24,11 +24,13 @@
  * that came from a visitor or an audit goes in through esc().
  */
 
-import { type Chain, dateTime, zoneName } from "./chain.ts";
+import { type Chain, dateTime, type Place, type Row, zoneName } from
+    "./chain.ts";
 import { draw, esc } from "./draw.ts";
 import { CHECKS_PER_HOUR, CHECKS_PER_MINUTE } from "./limits.ts";
 import { pathOf, PLAIN, stamp } from "./names.ts";
 import type { Check } from "./store.ts";
+import { reach } from "./text.ts";
 
 const SITE = "whybogus.org";
 const SOURCE = "https://github.com/strandkip/miromiro";
@@ -70,6 +72,15 @@ button { font: inherit; font-weight: 700; padding: .5rem 1rem; border: 0;
   border-radius: 8px; color: #fff; background: #0b6e69; cursor: pointer; }
 button.plain { padding: 0; font-weight: 400; color: var(--link);
   background: none; text-decoration: underline; }
+h2 { font: 700 1.2rem/1.3 Poppins, sans-serif; margin: 1.8rem 0 .2rem;
+  overflow-wrap: anywhere; }
+.servers { list-style: none; padding: 0; margin: .6rem 0; max-width: 60rem; }
+.servers > li { display: flex; flex-wrap: wrap; gap: 0 1rem;
+  padding: .4rem 0; border-top: 1px solid var(--rule); }
+.servers strong { flex: 0 0 17rem; font-weight: 400;
+  overflow-wrap: anywhere; }
+.servers ul { list-style: none; padding: 0; flex: 1 1 18rem; }
+.servers ul li { overflow-wrap: anywhere; }
 h1 { font: 700 1.9rem/1.25 Poppins, sans-serif; margin: 2rem 0 .4rem;
   overflow-wrap: anywhere; }
 p { margin: .4rem 0; max-width: 48rem; }
@@ -102,6 +113,12 @@ footer img { flex: none; }
 const MARKS: Record<string, string> = { chain: "\u2713", fault: "\u2717" };
 const mark = (look: string) => `<span class="mark ${esc(look)}" ` +
     `aria-hidden="true">${MARKS[look] ?? "\u2013"}</span>`;
+
+/* For an address: it answered, did not, said otherwise, or was not asked. */
+const TOLD: Record<Place["kind"], [string, string]> = {
+    same: ["chain", "\u2713"], silent: ["fault", "\u2717"],
+    other: ["fault", "\u2260"], unreachable: ["", "\u2013"],
+    unasked: ["", "\u2013"] };
 
 /*
  * Some types to choose from. Any other can be typed; an empty field means
@@ -206,6 +223,7 @@ for it (Accept: application/json), and HTML to a browser.
   /NAME/history                  all of them
   /NAME/20261230T155512Z         one of them, for good
   /NAME/20261230T155512Z.txt     and in words, or .json, or .svg
+  /NAME/20261230T155512Z/servers which name servers answered
   /NAME/MX                       the same for another type of record,
   /NAME/MX/history               and so on
 
@@ -236,12 +254,44 @@ export function resultHtml(name: string, type: string, time: number,
 	    `${esc(dateTime(time * 1000))}</a></span>
 ${again(name, type, "Check again", "plain")}
 <a href="${pathOf(name, type)}/history">History</a>
+<a href="${at}/servers">Name servers</a>
 <a href="${at}.txt">In words</a>
 <a href="${at}.svg">Drawing</a>
 <a href="${at}.json">JSON</a></div>
 <div class="drawing" tabindex="0" role="region" ` +
-	    `aria-label="The chain of trust">${draw(c, false)}</div>`, name,
+	    `aria-label="The chain of trust">${draw(c, false, `${at}/servers`)}</div>`, name,
 	    type);
+}
+
+/* Every address that each zone's name servers have, server by server. */
+export function serversHtml(name: string, type: string, time: number,
+    c: Chain): string {
+	const at = `${pathOf(name, type)}/${stamp(time)}`;
+	const zone = (r: Row, i: number) => {
+		const by: [string, Place[]][] = [];
+		for (const p of r.places) {
+			const last = by[by.length - 1];
+			if (last !== undefined && last[0] === p.server)
+				last[1].push(p);
+			else
+				by.push([p.server, [p]]);
+		}
+		return `<h2 id="zone-${i + 1}">${esc(r.name)}</h2>
+<p class="quiet">${esc(r.groups.map((g) => g.text).join("; "))}</p>
+<ul class="servers">
+${by.map(([server, ps]) => `<li><strong>${esc(server)}</strong><ul>` +
+    ps.map((p) => `<li><span class="mark ${TOLD[p.kind][0]}" ` +
+    `aria-hidden="true">${TOLD[p.kind][1]}</span> ${esc(p.address)} ` +
+    `<span class="quiet">${esc(p.said)}</span></li>`).join("") +
+    `</ul></li>`).join("\n")}
+</ul>`;
+	};
+	return html(`${name} ${type}: name servers \u2013 ${SITE}`,
+	    `<h1>Which name servers answered</h1>
+<p>For <a href="${at}">${esc(c.title)}</a>, checked ` +
+	    `${esc(dateTime(time * 1000))}.</p>
+<p class="quiet">${esc(reach(c))}</p>
+${c.rows.map(zone).join("\n")}`, name, type);
 }
 
 export function historyHtml(name: string, type: string, checks: Check[],

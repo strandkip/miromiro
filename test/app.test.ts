@@ -74,6 +74,46 @@ test("a check is made, kept and shown in every form", async () => {
 		assert.deepEqual(await x.json(), want);
 });
 
+test("which name servers answered has a page, in every form", async () => {
+	const w = new World();
+	w.audit = raw("wrecked");
+	const at = (await w.check("example.org", {}, "MX")).headers
+	    .get("location")!;
+	const page = await (await w.get(at, HTML)).text();
+	assert.ok(page.includes(`<a href="${at}/servers">Name servers</a>`));
+	assert.ok(page.includes(`<a href="${at}/servers#zone-2">`));
+	const list = await (await w.get(`${at}/servers`, HTML)).text();
+	assert.match(list, /<h2 id="zone-2">cz\.<\/h2>/);
+	assert.match(list, /<\/span> 2001:678:f::1 <span class="quiet">did not answer</);
+	assert.match(list, /<\/span> 194\.0\.12\.1 <span class="quiet">answered</);
+	/* Each server is there once, with its addresses under it. */
+	assert.equal(list.split("<strong>a.ns.nic.cz.</strong>").length, 2);
+	assert.doesNotMatch(list, /cannot connect to/);
+	const words = await w.get(`${at}/servers`);
+	assert.match(words.headers.get("content-type")!, /^text\/plain/);
+	assert.match(await words.text(),
+	    /\n  a\.ns\.nic\.cz\. 2001:678:f::1: did not answer\n/);
+	const json = await (await w.get(`${at}/servers`, "application/json"))
+	    .json() as { zone: string; servers: { result: string }[] }[];
+	assert.deepEqual(json.map((z) => [z.zone, z.servers.length]),
+	    [[".", 26], ["cz.", 8], ["rhybar.cz.", 6]]);
+	assert.deepEqual(json[1].servers.find((s) => s.result !== "answered"),
+	    { name: "a.ns.nic.cz.", address: "2001:678:f::1",
+	    result: "did not answer" });
+	assert.equal((await w.get(`${at}/Servers/`)).headers.get("location"),
+	    `${at}/servers`);
+	/* Only a dated check has one. */
+	for (const p of ["/example.org/MX/servers", `${at}.txt/servers`,
+	    `${at}.json/servers`, `${at}.svg/servers`,
+	    `${at}/servers/x`, `${at}/server`, "/example.org/MX/history/servers",
+	    "/example.org/MX/20200101T000000Z/servers"])
+		assert.equal((await w.get(p)).status, 404, p);
+	w.audit = raw("resolver");
+	const far = (await w.check("example.net")).headers.get("location")!;
+	assert.match(await (await w.get(`${far}/servers`)).text(),
+	    /cannot connect to from where it runs/);
+});
+
 test("nothing is kept about who asked", async () => {
 	const w = new World();
 	await w.check("example.org", { "cf-connecting-ip": "192.0.2.77",
@@ -425,11 +465,13 @@ test("what strangers' servers say cannot run or break out", async () => {
 	for (const z of w.audit.zones)
 		z.zone = z.zone === "." ? "." : `${evil}.${z.zone}`;
 	await w.check("example.org");
-	for (const p of ["/example.org", "/example.org/history"]) {
+	const at = (await w.check("example.org")).headers.get("location");
+	for (const p of ["/example.org", "/example.org/history",
+	    `${at}/servers`]) {
 		const r = await w.get(p, HTML);
 		const page = await r.text();
 		/* A verdict in a history holds nothing that a server said. */
-		if (p === "/example.org")
+		if (!p.endsWith("history"))
 			assert.match(page, /&lt;script/);
 		assert.doesNotMatch(page, /<script/);
 		const csp = r.headers.get("content-security-policy")!;

@@ -24,7 +24,7 @@ answer.
 | A dashed box | A key that a DS names, and the zone does not publish |
 | A thin grey line | A good signature, by a key that nothing vouches for |
 | A plain box with no line | A key or DS that is published and not in use |
-| Dots under a zone's name | Its name servers' addresses, in a group for each version of the keys that they give |
+| Dots under a zone's name | Its name servers' addresses, in a group for each version of the keys that they give. Those that did not answer, or that differ, are named, and each dot says whose it is |
 
 An unsigned zone is not a fault, and is not drawn as one: the line ends
 at its parent's proof that there is no DS.
@@ -49,6 +49,7 @@ history. Nothing is kept about who asked.
 | `/NAME` | The latest check of a name, for A; the root zone is `@` |
 | `/NAME/history` | Every check of it, newest first |
 | `/NAME/20261230T155512Z` | One check, for good |
+| `/NAME/20261230T155512Z/servers` | Every name server's address in that check, and whether it answered |
 | `/NAME/MX`, `/NAME/MX/history` and so on | The same for another type |
 | a dated one, with `.txt`, `.svg` or `.json` | In words, the drawing alone, or korimako's audit |
 
