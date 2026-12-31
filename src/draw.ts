@@ -282,7 +282,7 @@ function drawSide(d: Drawing, row: Row, top: number, link: string): number {
 }
 
 function drawGroup(d: Drawing, g: Group, x: number, y: number): number {
-	const shown = Math.min(g.count, 4 * DOTS);
+	const shown = Math.min(g.at.length, 4 * DOTS);
 	for (let i = 0; i < shown; i++) {
 		const cx = x + 5 + (i % DOTS) * 14;
 		const cy = y + Math.floor(i / DOTS) * 14;
@@ -304,8 +304,8 @@ function drawGroup(d: Drawing, g: Group, x: number, y: number): number {
 			for (const s of foldAddress(p.address, 12, NAME))
 				d.text(x, below += 15, s, "a");
 		}
-		if (g.count > NAMED)
-			d.text(x, below += 19, `and ${g.count - NAMED} more`,
+		if (g.at.length > NAMED)
+			d.text(x, below += 19, `and ${g.at.length - NAMED} more`,
 			    "a");
 	}
 	return below + 20;

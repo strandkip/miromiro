@@ -67,8 +67,7 @@ export interface Place {
 
 /* Addresses that said the same thing. */
 export interface Group {
-	count: number;
-	at: Place[];
+	at: Place[];		/* none, for a zone read through a resolver */
 	kind: "same" | "other" | "silent" | "unreachable";
 	text: string;
 }
@@ -321,11 +320,11 @@ class RowMaker {
 		    Place => ({ server, address, ...REACHED.get(reach) ??
 		    { kind: "unasked", said: "not known" } }));
 		if (z.viaResolver)
-			return { places, groups: [{ count: 0, at: [],
+			return { places, groups: [{ at: [],
 			    kind: "unreachable", text: "read through 1.1.1.1" }] };
 		const groups: Group[] = [];
 		const group = (at: Place[], kind: Group["kind"], text: string) =>
-		    groups.push({ count: at.length, at, kind, text });
+		    groups.push({ at, kind, text });
 		const of = (kind: Place["kind"]) => places.filter((x) =>
 		    x.kind === kind);
 		const asked = of("same");

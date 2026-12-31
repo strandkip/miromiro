@@ -97,8 +97,14 @@ test("which name servers answered has a page, in every form", async () => {
 	    .json() as { zone: string; servers: { result: string }[] }[];
 	assert.deepEqual(json.map((z) => [z.zone, z.servers.length]),
 	    [[".", 26], ["cz.", 8], ["rhybar.cz.", 6]]);
+	assert.deepEqual(json[1].servers.find((s) => s.result !== "answered"),
+	    { name: "a.ns.nic.cz.", address: "2001:678:f::1",
+	    result: "did not answer" });
+	assert.equal((await w.get(`${at}/Servers/`)).headers.get("location"),
+	    `${at}/servers`);
 	/* Only a dated check has one. */
 	for (const p of ["/example.org/MX/servers", `${at}.txt/servers`,
+	    `${at}.json/servers`, `${at}.svg/servers`,
 	    `${at}/servers/x`, `${at}/server`, "/example.org/MX/history/servers",
 	    "/example.org/MX/20200101T000000Z/servers"])
 		assert.equal((await w.get(p)).status, 404, p);

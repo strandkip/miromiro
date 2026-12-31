@@ -221,6 +221,8 @@ async function page(url: URL, form: Form, store: Store): Promise<Response> {
 		}
 	if (rest[0]?.toLowerCase() === "history")
 		rest[0] = "history";
+	if (rest[1]?.toLowerCase() === "servers")
+		rest[1] = "servers";
 	const right = [pathOf(name, type), ...rest].join("/");
 	if (right !== url.pathname)
 		return moved(301, right);
